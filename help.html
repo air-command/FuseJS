@@ -239,6 +239,10 @@
         <tr><td>Combine Channels</td><td>Combines the channel with other channels you tick: average, add, subtract (this &minus; others), multiply, divide (this &divide; others), minimum, maximum, or magnitude &radic;(&Sigma;x&sup2;) (for example the total acceleration from a 3-axis sensor). Channels can come from any data set, even with different sample rates, durations or time shifts.</td></tr>
       </table>
       <p>
+        Unit conversions and combined channels keep the same vertical scale as the channel being cloned, so the result can be compared
+        with it directly. Derivatives, integrals, products and ratios are in different units, so they are scaled to fit the plot.
+      </p>
+      <p>
         The derivative and integral use the real sample times, so irregular sampling is handled correctly. New units are
         chosen automatically (for example <code>m</code> &rarr; <code>m/s</code> &rarr; <code>m/s²</code>, or <code>N</code> &rarr; <code>N·s</code>), and you can override them.
       </p>

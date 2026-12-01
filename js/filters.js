@@ -136,7 +136,11 @@
       }
       ch.setNumericData(d, ch.type);
       ch.calculateMaxMin();
-      if (viewportHeight) ch.autoScaleData(viewportHeight);
+      // Keep the source's on-screen size and position, so the clone overlays it with a rescaled axis.
+      if (k) {
+        ch.vertScale = Math.max(F.MIN_SCALE, ch.vertScale * Math.abs(k));
+        ch.zero = ch.zero * k + b;
+      } else if (viewportHeight) ch.autoScaleData(viewportHeight);
       if (opts.units) { ch.units = opts.units; ch.properties.set('units', opts.units); }
       setFilterProperty(ch, `Units Conversion - ${k.toFixed(6)}` + (b ? ` + ${b.toFixed(6)}` : ''));
     }
@@ -153,10 +157,11 @@
   }
 
   // Integer channels become Double; display zero is reset as the old offset no longer applies.
+  // The units change, so the source precision no longer applies; the scale adds decimals itself when needed.
   function finishCalculus(ch, out, units, viewportHeight, filterStr) {
     ch.setNumericData(out, DataType.Double);
     ch.zero = 0;
-    ch.decimal = Math.max(ch.decimal, 3);
+    ch.decimal = 0;
     ch.calculateMaxMin();
     if (viewportHeight) ch.autoScaleData(viewportHeight);
     ch.units = units;
@@ -400,12 +405,17 @@
       if (!out.some(v => v === v)) throw new Error('The channels do not overlap in time, so there is nothing to combine.');
       const units = (opts.units || '').trim() || combineUnits(op.id, inputs.map(c => c.units));
       const decimal = Math.max(...inputs.map(c => c.decimal));
+      // Values are already zero-corrected and converted, so this scale (with zero 0) matches the source on screen.
+      // Products and ratios are in different units, so they are auto-scaled instead.
+      const keepScale = op.id !== 'multiply' && op.id !== 'divide';
+      const sourceScale = Math.max(F.MIN_SCALE, ch.vertScale * Math.abs(ch.conversion || 1));
       ch.conversion = 1;
       if (targets !== own) moveToNewDataSet(ch, targets);
-      finishCalculus(ch, out, units, viewportHeight,
+      finishCalculus(ch, out, units, keepScale ? 0 : viewportHeight,
         `Combine - ${op.short} of ${inputs.map(c => (c === ch && opts.selfLabel) || c.labelStr).join(', ')}` +
         (method === 'nearest' ? ' (nearest sample)' : '') +
         (missing === 'gap' ? ' (gaps where any is missing)' : missing === 'zero' ? ' (missing values as 0)' : ''));
+      if (keepScale) ch.vertScale = sourceScale;
       // Same units as the inputs, so keep their precision; the scale adds decimals itself when zoomed in.
       ch.decimal = decimal;
     }
