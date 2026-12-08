@@ -9,7 +9,7 @@
 </head>
 <body data-edit-mode="normal">
   <header id="toolbar" role="toolbar" aria-label="Main toolbar">
-    <div class="brand"><img src="img/fuse-logo.png" width="22" height="22" alt="">Fuse</div>
+    <button type="button" class="brand" data-cmd="about" aria-label="About Fuse" title="About Fuse"><img src="img/fuse-logo.png" width="22" height="22" alt="">Fuse</button>
     <nav class="group menubar" role="menubar" aria-label="Main menu">
       <div class="menu">
         <button class="menu-button" role="menuitem" aria-haspopup="menu" aria-expanded="false">File</button>
@@ -389,12 +389,13 @@
       <div class="about">
         <img class="about-icon" src="img/fuse-logo.png" width="48" height="48" alt="Fuse logo">
         <div>
-          <h2 id="about-title">Fuse, Version 2.0</h2>
+          <h2 id="about-title">Fuse, Version 2.0.0</h2>
           <p>Copyright &copy; 2012 - 2027 GKDesign Engineering</p>
           <p class="desc">A waveform viewer for time based data sources such as flight computers, altimeters, load cells, accelerometers, simulations etc. It is designed to assist with data analysis from multiple data sources simultaneously.</p>
           <p class="desc">This is the browser port of the original C++ application.</p>
           <p class="desc">Runs entirely in your browser with no third-party libraries. Your data never leaves this computer.</p>
-                    <p class="desc"><a href="http://www.AirCommandRockets.com" target="_blank" rel="noopener">Air Command Rockets</a></p>        </div>
+          <p class="desc">For questions or support, please contact us at:</p>
+           <p class="desc"><a href="http://www.AirCommandRockets.com/contact.htm" target="_blank" rel="noopener">Air Command Rockets</a>.</p>
       </div>
       <div class="buttons"><button value="ok" class="primary">OK</button></div>
     </form>
