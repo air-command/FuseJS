@@ -25,6 +25,10 @@ button.primary:hover:not(:disabled) { background: #255cad; }
 #toolbar .group + .group { padding-left: 12px; border-left: 1px solid #ddd; }
 .group-label { color: #777; margin-right: 3px; }
 .brand { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 1.15em; color: #222; white-space: nowrap; }
+#toolbar .brand {
+  padding: 0; border: 0; border-radius: 0; background: transparent;
+}
+#toolbar .brand:hover { background: transparent; border: 0; }
 .brand img { display: block; }
 #doc-name {
   flex: 1 1 0; min-width: 60px; text-align: center; color: #333;

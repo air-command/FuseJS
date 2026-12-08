@@ -96,12 +96,9 @@
     <main>
       <h2 id="overview">1. Overview</h2>
       <p>
-        Fuse is a waveform viewer for flight computer, altimeter, rocket motor, CSV and audio data.
-        It lets you overlay many data channels on a common time axis, line them up, scale them, take
-        measurements, derive new channels with filters, and look at their frequency content.
-      </p>
-      <p>
-        Fuse runs entirely in your browser with no third-party libraries. Your data never leaves your computer.
+        Fuse is a waveform analysis tool for any time based data such as from flight computers, load cell data aquisition systems, simulations, audio etc.
+        It lets you overlay many data channels on a common time axis, line them up, scale them, take measurements, derive new channels with filters, and look at their frequency content.
+        It also allows you to output that data into separate frames to overlay on video. 
       </p>
 
       <h2 id="start">2. Getting started</h2>
@@ -137,10 +134,10 @@
         <tr><td>Generic CSV</td><td>Comma-separated columns with a time column and header rows for names and units. A single header row with units in brackets, such as <code>Altitude (ft)</code>, is also accepted (for example Featherweight Raven exports). Empty cells are shown as gaps. See <a href="#csv-format">Annex A</a> to create your own files.</td></tr>
         <tr><td>Event Strings</td><td>Time-stamped text events.</td></tr>
         <tr><td>OpenRocket CSV</td><td>Simulation exports from OpenRocket.</td></tr>
-        <tr><td>Water Rocket Simulator</td><td>CSV exports from the Water Rocket Simulator: acceleration, altitude (m and ft), velocity and thrust. The acceleration column is labelled <code>m/s/s</code> but its values are in g, so it is shown in g.</td></tr>
-        <tr><td>Eggtimer Quantum</td><td>Eggtimer Quantum flight logs.</td></tr>
+        <tr><td>Water Rocket Simulator</td><td>CSV exports from the Water Rocket Simulator: acceleration, altitude (m and ft), velocity and thrust.</td></tr>
+        <tr><td>Eggtimer Quantum</td><td>Eggtimer Quantum flight computer logs.</td></tr>
         <tr><td>Stratologger CF</td><td>PerfectFlite Stratologger CF flight logs.</td></tr>
-                <tr><td>Stratologger CF (<code>.pf2</code>)</td><td>PerfectFlite Stratologger CF <code>.pf2</code> exports: altitude, velocity, temperature and voltage. The flight summary at the top of the file (serial number, apogee, ground elevation, deployment settings and times, currents, comments, etc.) is shown as data set properties.</td></tr>                <tr><td>PerfectFlite Alt15K (<code>.pfa</code>)</td><td>PerfectFlite Alt15K altimeter downloads: altitude above ground in feet, sampled at 10 samples per second. The ground elevation, apogee and comments from the file header are shown as data set properties.</td></tr>
+        <tr><td>Stratologger CF (<code>.pf2</code>)</td><td>PerfectFlite Stratologger CF <code>.pf2</code> exports: altitude, velocity, temperature and voltage. The flight summary at the top of the file (serial number, apogee, ground elevation, deployment settings and times, currents, comments, etc.) is shown as data set properties.</td></tr>                <tr><td>PerfectFlite Alt15K (<code>.pfa</code>)</td><td>PerfectFlite Alt15K altimeter downloads: altitude above ground in feet, sampled at 10 samples per second. The ground elevation, apogee and comments from the file header are shown as data set properties.</td></tr>
         <tr><td>Featherweight Raven (<code>.FIPa</code>)</td><td>Binary flight logs from a Featherweight Raven, saved by the Featherweight Interface Program. The reader gives three data sets. <em>Flight</em> is sampled at 20 per second: baro pressure and the baro altitude worked out from it, accelerometer and baro velocity, the apogee estimate, battery voltage, apogee/main/3rd/4th pyro voltages, current draw, temperature and the raw status flags. <em>Axial Accel</em> is sampled at 400 per second and <em>Lateral Accel</em> at 200 per second, both in g. The header (date, flight number, firmware, flight state) and the accelerometer calibration are shown as data set properties. The format is undocumented and was reverse engineered, so the scaling is approximate.</td></tr>
         <tr><td>WAV audio</td><td><code>.wav</code> audio files; each audio channel becomes a data channel.</td></tr>
         <tr><td>RockSim engine (<code>.rse</code>)</td><td>Motor thrust, propellant mass and CG curves.</td></tr>

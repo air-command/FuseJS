@@ -1,6 +1,6 @@
 # FuseJS
 
-A browser port of **Fuse**, the C++/MFC waveform viewer in [`Fuse/`](Fuse/). That folder is kept unchanged as the reference implementation.
+A browser port of **Fuse**, the C++/MFC waveform viewer.
 
 ## Running
 
