@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fuse</title>
+  <link rel="icon" type="image/png" href="img/fuse-logo.png">
+  <link rel="stylesheet" href="css/fuse.css">
+</head>
+<body data-edit-mode="normal">
+  <header id="toolbar" role="toolbar" aria-label="Main toolbar">
+    <button type="button" class="brand" data-cmd="about" aria-label="About Fuse" title="About Fuse"><img src="img/fuse-logo.png" width="22" height="22" alt="">Fuse</button>
+    <nav class="group menubar" role="menubar" aria-label="Main menu">
+      <div class="menu">
+        <button class="menu-button" role="menuitem" aria-haspopup="menu" aria-expanded="false">File</button>
+        <div class="menu-list" role="menu" aria-label="File">
+          <button role="menuitem" data-cmd="new" title="Start a new, empty document">New<kbd>Ctrl+N</kbd></button>
+          <button role="menuitem" data-cmd="open" title="Open a .fus file">Open…<kbd>Ctrl+O</kbd></button>
+          <hr>
+          <div id="recent-menu" role="group" aria-label="Recent files"></div>
+          <button role="menuitem" data-cmd="clearRecent" title="Remove all files from the recent files list" disabled>Clear Recent Files</button>
+          <hr>
+          <button role="menuitem" data-cmd="save" title="Save the document">Save<kbd>Ctrl+S</kbd></button>
+          <button role="menuitem" data-cmd="saveAs" title="Save the document under a new name">Save As…<kbd>Ctrl+Shift+S</kbd></button>
+          <hr>
+          <button role="menuitem" data-cmd="saveView" title="Save the current view as a PNG image">Save View as PNG…</button>
+          <button role="menuitem" data-cmd="videoOverlay" title="Export PNG frames that overlay the data on a video">Export Video Overlay…<kbd>V</kbd></button>
+        </div>
+      </div>
+      <div class="menu">
+        <button class="menu-button" role="menuitem" aria-haspopup="menu" aria-expanded="false">Edit</button>
+        <div class="menu-list" role="menu" aria-label="Edit">
+          <button role="menuitem" data-cmd="undo" disabled><span class="cmd-label">Undo</span><kbd>Ctrl+Z</kbd></button>
+          <button role="menuitem" data-cmd="redo" disabled><span class="cmd-label">Redo</span><kbd>Ctrl+Y</kbd></button>
+        </div>
+      </div>
+      <div class="menu">
+        <button class="menu-button" role="menuitem" aria-haspopup="menu" aria-expanded="false">View</button>
+        <div class="menu-list" role="menu" aria-label="View">
+          <button role="menuitemcheckbox" aria-checked="false" data-cmd="cross" title="Show a cross cursor with per-channel value readouts">Cross Cursor<kbd>X</kbd></button>
+          <button role="menuitemcheckbox" aria-checked="false" data-cmd="bars" title="Measurement bars. Shift + left-drag to place them">Measure Bars<kbd>M</kbd></button>
+          <button role="menuitemcheckbox" aria-checked="false" data-cmd="slope" title="Slope of the selected channel between the measurement bars">Slope<kbd>L</kbd></button>
+          <hr>
+          <button role="menuitem" data-cmd="spectrum" title="Frequency spectrum (FFT) of the selected channel">Spectrum (FFT)…<kbd>P</kbd></button>
+          <hr>
+          <button role="menuitem" data-cmd="options" title="Display and mouse options">Options…<kbd>O</kbd></button>
+        </div>
+      </div>
+      <div class="menu">
+        <button class="menu-button" role="menuitem" aria-haspopup="menu" aria-expanded="false">Scale</button>
+        <div class="menu-list" role="menu" aria-label="Scale">
+          <button role="menuitem" data-cmd="scaleToFit" title="Scale the selected item's amplitude to fit the screen">Scale Selected</button>
+          <button role="menuitem" data-cmd="scaleToFitTime" title="Fit the selected item (or everything) in time">Fit Time<kbd>F</kbd></button>
+          <hr>
+          <button role="menuitem" data-cmd="storeScale" title="Store the scale of the selected waveform">Store Scale<kbd>Shift+S</kbd></button>
+          <button role="menuitem" data-cmd="matchScale" title="Apply the stored scale to the selected waveform">Match Scale<kbd>Shift+M</kbd></button>
+        </div>
+      </div>
+      <div class="menu">
+        <button class="menu-button" role="menuitem" aria-haspopup="menu" aria-expanded="false">Help</button>
+        <div class="menu-list" role="menu" aria-label="Help">
+          <button role="menuitem" data-cmd="help" title="Help and keyboard shortcuts">Help &amp; Shortcuts<kbd>?</kbd></button>
+                    <button role="menuitem" data-cmd="guide" title="Open the full user guide in a new tab">User Guide</button>
+          <hr>
+          <button role="menuitem" data-cmd="about" title="Program information, version number and copyright">About Fuse…</button>
+        </div>
+      </div>
+    </nav>
+    <span id="doc-name" title="Current file">Untitled</span>
+  </header>
+
+  <div id="main">
+    <aside id="sidebar">
+      <div id="sidebar-tools">
+        <button data-cmd="addData" class="primary" title="Import a data file (+)">+ Add Data</button>
+        <span class="spacer"></span>
+        <label class="group-label" for="mode-select">Mode</label>
+        <select id="mode-select" title="Edit mode: right-drag applies it to the selected item (N, S, Z, T, A; Esc for Normal)">
+          <option value="normal">Normal (N)</option>
+          <option value="scale">Scale (S)</option>
+          <option value="zero">Zero (Z)</option>
+          <option value="timeshift">Time Shift (T)</option>
+          <option value="axis">Axis (A)</option>
+        </select>
+      </div>
+      <div class="panel-header">
+        <span>Data</span>
+        <span class="spacer"></span>
+        <button id="btn-fft" data-cmd="spectrum" title="Frequency spectrum (FFT) of the selected channel (P)" disabled>FFT</button>
+        <button id="btn-clone" data-cmd="clone" title="Clone the selected channel (optionally applying a filter)" disabled>Clone</button>
+        <button id="btn-delete" data-cmd="delete" title="Delete the selected item (Del)" disabled>&minus;</button>
+        <button data-cmd="addData" title="Add data (+)">+</button>
+      </div>
+      <div id="tree" class="tree" tabindex="0" aria-label="Collections"></div>
+      <div id="hsplitter" title="Drag to resize"></div>
+      <div class="panel-header"><span>Properties</span></div>
+      <div id="props-wrap">
+        <table id="props">
+          <thead><tr><th>Property</th><th>Value</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </aside>
+    <div id="splitter" title="Drag to resize"></div>
+    <div id="plot-area">
+      <canvas id="plot-base"></canvas>
+      <canvas id="plot-overlay"></canvas>
+      <div id="empty-hint">
+        <p><strong>No data loaded</strong></p>
+        <p>Click <em>+ Add Data</em>, open a <em>.fus</em> file, or drop files here.</p>
+        <div id="empty-recent" hidden>
+          <p class="empty-recent-title">Recent files</p>
+          <ul></ul>
+        </div>
+      </div>
+      <div id="drop-hint">Drop files to load</div>
+    </div>
+  </div>
+
+  <footer id="status">
+    <span id="st-mode"></span>
+    <span id="st-data"></span>
+    <span id="st-render"></span>
+    <span class="spacer"></span>
+    <button type="button" id="st-export" hidden title="Show the video overlay export"></button>
+    <span id="st-cursor"></span>
+  </footer>
+
+  <div id="busy" hidden><div class="spinner"></div><span id="busy-text">Loading…</span></div>
+
+  <!-- Add data dialog (CDataFileTypeDlg) -->
+  <dialog id="dlg-add">
+    <form method="dialog">
+      <h2>Add Data</h2>
+      <label>Data file
+        <input type="file" id="add-file">
+      </label>
+      <label>File type
+        <select id="add-reader"></select>
+      </label>
+      <p id="add-desc" class="desc"></p>
+      <p id="add-detect" class="hint"></p>
+      <div class="buttons">
+        <button value="cancel" formnovalidate>Cancel</button>
+        <button value="ok" id="add-ok" class="primary">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Clone dialog (CCloneDlg) -->
+  <dialog id="dlg-clone">
+    <form method="dialog">
+      <h2>Clone Channel</h2>
+      <label>New name <input type="text" id="clone-name" required></label>
+      <div class="field"><span>Colour</span> <input type="color" id="clone-colour" value="#000080" aria-label="Colour"></div>
+      <label class="check"><input type="checkbox" id="clone-apply"> Apply filter</label>
+      <fieldset id="clone-filter-set" disabled>
+        <label>Filter <select id="clone-filter"></select></label>
+        <p id="clone-desc" class="desc"></p>
+        <div id="clone-options"></div>
+      </fieldset>
+      <div class="buttons">
+        <button value="cancel" formnovalidate>Cancel</button>
+        <button value="ok" class="primary">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Spectrum (FFT) dialog -->
+  <dialog id="dlg-spectrum" class="wide">
+    <form method="dialog">
+      <h2 id="spec-title">Spectrum</h2>
+      <div class="spec-controls">
+        <label>Range
+          <select id="spec-range" title="Part of the channel to analyse">
+            <option value="view">Visible window</option>
+            <option value="bars">Between measure bars</option>
+            <option value="all">Entire channel</option>
+          </select>
+        </label>
+        <label>Window <select id="spec-window" title="Window function applied to each segment. Hann suits most data; Flat top gives the most accurate peak amplitudes"></select></label>
+        <label>FFT size <select id="spec-size" title="Segment length. Larger gives finer frequency resolution; smaller averages more segments for a smoother spectrum"></select></label>
+        <label>Detrend
+          <select id="spec-detrend" title="Removed from each segment before the FFT, so offsets and slow drifts don't swamp the low frequencies">
+            <option value="mean">Remove mean</option>
+            <option value="linear">Remove linear trend</option>
+            <option value="none">None</option>
+          </select>
+        </label>
+        <label>Amplitude
+          <select id="spec-yscale">
+            <option value="db">dB</option>
+            <option value="linear">Linear</option>
+          </select>
+        </label>
+        <label>Frequency axis
+          <select id="spec-xscale">
+            <option value="linear">Linear</option>
+            <option value="log">Logarithmic</option>
+          </select>
+        </label>
+        <label>Min frequency (Hz) <input type="number" id="spec-fmin" min="0" step="any" placeholder="auto"></label>
+        <label>Max frequency (Hz) <input type="number" id="spec-fmax" min="0" step="any" placeholder="Nyquist"></label>
+      </div>
+      <div class="spec-body">
+        <div class="spec-plot">
+          <canvas id="spec-canvas"></canvas>
+          <div id="spec-readout" class="hint"></div>
+        </div>
+        <div class="spec-side">
+          <h3>Peaks</h3>
+          <table id="spec-peaks">
+            <thead><tr><th>Hz</th><th>Amplitude</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <p id="spec-error" class="error"></p>
+      <p id="spec-info" class="desc"></p>
+      <div class="buttons">
+        <button type="button" id="spec-csv" title="Download the spectrum as a CSV file">Export CSV</button>
+        <span class="spacer"></span>
+        <button value="ok" class="primary">Close</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Video overlay export dialog -->
+  <dialog id="dlg-overlay" aria-labelledby="ov-title">
+    <form method="dialog">
+      <h2 id="ov-title">Video Overlay Export</h2>
+      <div class="ov-body">
+        <div class="ov-main">
+          <div class="ov-toolbar">
+            <label class="inline">Preview background
+              <select id="ov-bg" title="Backdrop for the preview only; exported frames are transparent">
+                <option value="checker">Transparent (checkerboard)</option>
+                <option value="dark">Dark grey</option>
+                <option value="light">Light grey</option>
+                <option value="green">Green</option>
+                <option value="image">Image…</option>
+              </select>
+            </label>
+            <label class="check" title="Snap element edges and centres to the frame, the safe margin and other elements. Hold Alt while dragging to disable"><input type="checkbox" id="ov-snap"> Snap</label>
+            <label class="inline" title="Safe margin (px), shown dashed and used for snapping">Margin <input type="number" id="ov-margin" min="0" step="1"></label>
+            <span class="spacer"></span>
+            <span id="ov-zoom" class="hint"></span>
+          </div>
+          <div id="ov-stage"><div id="ov-frame"><canvas id="ov-canvas" tabindex="0" aria-label="Overlay layout preview. Drag elements to move them, drag the corner handle to resize, arrow keys nudge"></canvas></div></div>
+          <div class="ov-timeline">
+            <button type="button" id="ov-play" title="Play the preview in real time">&#9654;</button>
+            <input type="range" id="ov-time" min="0" max="10000" value="0" aria-label="Preview time">
+            <span id="ov-time-text"></span>
+          </div>
+        </div>
+        <div class="ov-side">
+          <fieldset class="ov-sec-frame">
+            <legend>Frame</legend>
+            <label class="wide">Size <select id="ov-size"></select></label>
+            <label>Width (px) <input type="number" id="ov-width" min="16" max="8192" step="1"></label>
+            <label>Height (px) <input type="number" id="ov-height" min="16" max="8192" step="1"></label>
+            <label>Frame rate <select id="ov-fps-preset"></select></label>
+            <label>fps <input type="number" id="ov-fps" min="0.1" max="1000" step="any"></label>
+            <label class="check wide" title="Keep the layout in proportion when the frame size changes"><input type="checkbox" id="ov-scale-layout"> Scale layout with frame size</label>
+          </fieldset>
+          <fieldset class="ov-sec-elements">
+            <legend>Elements</legend>
+            <label class="wide">Channel <select id="ov-add-source"></select></label>
+            <label>Show as
+              <select id="ov-add-mode">
+                <option value="value">Value</option>
+                <option value="graph">Graph</option>
+              </select>
+            </label>
+            <div class="ov-add-row"><button type="button" id="ov-add" class="primary">Add</button></div>
+            <ul id="ov-elements" class="wide" aria-label="Overlay elements, topmost first"></ul>
+            <div class="ov-list-buttons wide">
+              <button type="button" id="ov-up" title="Bring forward">&uarr;</button>
+              <button type="button" id="ov-down" title="Send backward">&darr;</button>
+              <button type="button" id="ov-copy-style" title="Copy the font, background, shadow and pip style of the selected element to all others">Copy style to all</button>
+              <span class="spacer"></span>
+              <button type="button" id="ov-remove" title="Remove the selected element (Del)">Remove</button>
+            </div>
+          </fieldset>
+          <div id="ov-props"></div>
+          <fieldset class="ov-sec-export">
+            <legend>Export</legend>
+            <label class="wide">Range
+              <select id="ov-range">
+                <option value="all">Entire timeline</option>
+                <option value="view">Visible window</option>
+                <option value="bars">Between measure bars</option>
+              </select>
+            </label>
+            <label>File name prefix <input type="text" id="ov-prefix" spellcheck="false"></label>
+            <label>Save to
+              <select id="ov-dest">
+                <option value="folder">Folder…</option>
+                <option value="zip">ZIP download</option>
+              </select>
+            </label>
+            <p id="ov-info" class="desc wide"></p>
+            <div class="ov-export-row wide">
+              <button type="button" id="ov-export" class="primary">Export PNG frames</button>
+              <button type="button" id="ov-cancel" hidden>Cancel</button>
+              <progress id="ov-progress" max="1" value="0" hidden></progress>
+            </div>
+            <p id="ov-progress-text" class="desc wide"></p>
+            <p id="ov-result" class="desc wide"></p>
+            <label class="wide">Make a transparent video with ffmpeg
+              <span class="ov-ffmpeg-row"><input type="text" id="ov-ffmpeg" readonly spellcheck="false"><button type="button" id="ov-ffmpeg-copy" title="Copy to clipboard">Copy</button></span>
+            </label>
+          </fieldset>
+        </div>
+      </div>
+      <input type="file" id="ov-bg-file" accept="image/*" hidden>
+      <div class="buttons">
+        <span class="hint">The export continues in the background if you close this dialog.</span>
+        <span class="spacer"></span>
+        <button value="close" class="primary">Close</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Options dialog (COptionsDlg) -->
+  <dialog id="dlg-options">
+    <form method="dialog">
+      <h2>Options</h2>
+      <label class="check"><input type="checkbox" id="opt-smooth"> Smooth plots (anti-aliased lines)</label>
+      <label class="check"><input type="checkbox" id="opt-wheel"> Mouse wheel up zooms in</label>
+      <div class="inline"><input type="color" id="opt-bg-colour" aria-label="Plot background colour"> <span>Plot background colour</span></div>
+      <div class="inline"><input type="color" id="opt-grid-colour" aria-label="Time marker line colour"> <span>Time marker line colour</span></div>
+      <label class="inline"><input type="range" id="opt-scale-opacity" min="0" max="100" step="1"> Vertical scale background opacity <output id="opt-scale-opacity-value"></output></label>
+      <label class="inline"><input type="range" id="opt-font-size" min="0" max="3" step="1"> Plot text size (scales, time axis, etc.) <output id="opt-font-size-value"></output></label>
+      <div class="buttons">
+        <button type="button" id="opt-preset-light" title="White background, light grey time marker lines, 45% scale opacity">Light Mode</button>
+        <button type="button" id="opt-preset-grey" title="Grey background, mid grey time marker lines, 15% scale opacity">Grey Mode</button>
+        <button type="button" id="opt-preset-dark" title="Near-black background, dark grey time marker lines, 15% scale opacity">Dark Mode</button>
+        <button value="cancel" formnovalidate>Cancel</button>
+        <button value="ok" class="primary">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Help dialog -->
+  <dialog id="dlg-help" class="wide">
+    <form method="dialog">
+      <h2>Fuse &ndash; Help</h2>
+      <div class="help-cols">
+        <div>
+          <h3>Mouse</h3>
+          <table class="keys">
+            <tr><td>Left drag</td><td>Pan time and vertical position</td></tr>
+            <tr><td>Shift + left drag</td><td>Place measurement bars</td></tr>
+            <tr><td>Right drag</td><td>Edit the selected item using the current mode</td></tr>
+            <tr><td>Mouse wheel</td><td>Zoom time around the cursor</td></tr>
+            <tr><td>Shift + mouse wheel</td><td>Zoom vertical scale of all channels (Normal mode)</td></tr>
+            <tr><td>Double-click</td><td>Zoom in (left) / out (right)</td></tr>
+          </table>
+          <h3>Data tree</h3>
+          <p>Tick boxes show/hide items. The scale icon next to each tick box shows/hides the vertical scale (on a dataset or collection it applies to all of its channels). Select an item to view and edit its properties; scale, zero, time shift and axis operations apply to the selected item and all its children.</p>
+        </div>
+        <div>
+          <h3>Keyboard</h3>
+          <table class="keys">
+            <tr><td>&larr; &rarr; / &uarr; &darr;</td><td>Pan (Shift = fine)</td></tr>
+            <tr><td>PgUp / PgDn</td><td>Zoom time in / out (Shift = fine)</td></tr>
+            <tr><td>N, S, Z, T, A</td><td>Normal, Scale, Zero, Time shift, Axis mode</td></tr>
+            <tr><td>X / M / L</td><td>Cross cursor / Measure bars / Slope</td></tr>
+            <tr><td>P</td><td>Spectrum (FFT) of the selected channel</td></tr>
+            <tr><td>V</td><td>Export video overlay</td></tr>
+            <tr><td>F</td><td>Fit time</td></tr>
+            <tr><td>Shift+S / Shift+M</td><td>Store scale / Match scale</td></tr>
+            <tr><td>+</td><td>Add data</td></tr>
+            <tr><td>Del</td><td>Delete selected item</td></tr>
+            <tr><td>O</td><td>Options</td></tr>
+            <tr><td>Ctrl+N / O / S</td><td>New / Open / Save</td></tr>
+            <tr><td>Ctrl+Z / Ctrl+Y</td><td>Undo / Redo (also Ctrl+Shift+Z)</td></tr>
+          </table>
+        </div>
+      </div>
+      <div class="buttons"><button value="ok" class="primary">Close</button></div>
+    </form>
+  </dialog>
+
+  <!-- About dialog (IDD_ABOUTBOX) -->
+  <dialog id="dlg-about" aria-labelledby="about-title">
+    <form method="dialog">
+      <div class="about">
+        <img class="about-icon" src="img/fuse-logo.png" width="48" height="48" alt="Fuse logo">
+        <div>
+          <h2 id="about-title">Fuse, Version 2.0.1</h2>
+          <p>Copyright &copy; 2012 - 2027 GKDesign Engineering</p>
+          <p class="desc">A waveform viewer for time based data sources such as flight computers, altimeters, load cells, accelerometers, simulations etc. It is designed to assist with data analysis from multiple data sources simultaneously.</p>
+          <p class="desc">This is the browser port of the original C++ application.</p>
+          <p class="desc">Runs entirely in your browser with no third-party libraries. Your data never leaves this computer.</p>
+          <p class="desc">For questions or support, please contact us at:</p>
+           <p class="desc"><a href="http://www.AirCommandRockets.com/contact.htm" target="_blank" rel="noopener">Air Command Rockets</a>.</p>
+      </div>
+      <div class="buttons"><button value="ok" class="primary">OK</button></div>
+    </form>
+  </dialog>
+
+  <input type="file" id="open-file" accept=".fus,application/json" hidden>
+
+  <script src="js/model.js"></script>
+  <script src="js/readers/common.js"></script>
+  <script src="js/readers/csv.js"></script>
+  <script src="js/readers/event-str.js"></script>
+  <script src="js/readers/open-rocket.js"></script>
+  <script src="js/readers/water-rocket.js"></script>
+  <script src="js/readers/quantum.js"></script>
+  <script src="js/readers/strato-cf.js"></script>
+  <script src="js/readers/strato-cf-pf2.js"></script>
+  <script src="js/readers/perfectflite-alt15k.js"></script>
+  <script src="js/readers/raven-fipa.js"></script>
+  <script src="js/readers/wav.js"></script>
+  <script src="js/readers/rse.js"></script>
+  <script src="js/readers/eng.js"></script>
+  <script src="js/filters.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/spectrum.js"></script>
+  <script src="js/video-overlay.js"></script>
+  <script src="js/recent.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
