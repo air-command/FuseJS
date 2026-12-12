@@ -728,6 +728,8 @@
   // ------------------------------------------------------------------ clone + filters (CCloneDlg)
   const cloneDlg = $('dlg-clone');
   const cloneFilter = $('clone-filter');
+  const cloneColour = $('clone-colour');
+  const cloneSwatches = $('clone-swatches');
   const filterOptions = {};
   for (const f of F.filters) {
     const o = document.createElement('option');
@@ -738,6 +740,80 @@
   }
   $('clone-apply').addEventListener('change', () => { $('clone-filter-set').disabled = !$('clone-apply').checked; });
   cloneFilter.addEventListener('change', renderFilterOptions);
+
+  function hslToRgb(h, s, l) {
+    const c = (1 - Math.abs(2 * l - 1)) * s;
+    const x = c * (1 - Math.abs((h / 60) % 2 - 1));
+    const m = l - c / 2;
+    const rgb = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] :
+      h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+    return rgb.map(v => Math.round((v + m) * 255));
+  }
+  function relativeLuminance(rgb) {
+    const linear = rgb.map(v => {
+      const c = v / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+  }
+  function colourDistance(a, b) {
+    return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / (255 * Math.sqrt(3));
+  }
+  function suggestedCloneColours() {
+    const backgroundLuminance = relativeLuminance(colour.hexToColour(state.plotBackground));
+    const existing = state.manager.channels().filter(ch => !ch.isString).map(ch => ch.color);
+    const candidates = new Map();
+    for (let hue = 0; hue < 360; hue += 12) {
+      for (const saturation of [0.75, 0.9, 1]) {
+        for (let lightness = 8; lightness <= 92; lightness += 4) {
+          const rgb = hslToRgb(hue, saturation, lightness / 100);
+          const luminance = relativeLuminance(rgb);
+          const contrast = (Math.max(luminance, backgroundLuminance) + 0.05) /
+            (Math.min(luminance, backgroundLuminance) + 0.05);
+          if (contrast < 3) continue;
+          const hex = colour.colourToHex(rgb);
+          candidates.set(hex, rgb);
+        }
+      }
+    }
+
+    const chosen = [];
+    while (chosen.length < 6 && candidates.size) {
+      let bestHex = '', bestScore = -1;
+      for (const [hex, rgb] of candidates) {
+        const references = existing.concat(chosen.map(item => item.rgb));
+        let score = 1;
+        for (const other of references) score = Math.min(score, colourDistance(rgb, other));
+        if (score > bestScore) { bestHex = hex; bestScore = score; }
+      }
+      chosen.push({ hex: bestHex, rgb: candidates.get(bestHex) });
+      candidates.delete(bestHex);
+    }
+    return chosen.map(item => item.hex);
+  }
+  function updateCloneSwatchSelection() {
+    for (const button of cloneSwatches.children) {
+      button.setAttribute('aria-pressed', String(button.dataset.colour === cloneColour.value));
+    }
+  }
+  cloneColour.addEventListener('input', updateCloneSwatchSelection);
+  function renderCloneSwatches() {
+    cloneSwatches.textContent = '';
+    for (const hex of suggestedCloneColours()) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.colour = hex;
+      button.title = hex;
+      button.setAttribute('aria-label', `Use colour ${hex}`);
+      button.style.backgroundColor = hex;
+      button.addEventListener('click', () => {
+        cloneColour.value = hex;
+        updateCloneSwatchSelection();
+      });
+      cloneSwatches.appendChild(button);
+    }
+    updateCloneSwatchSelection();
+  }
 
   function numberField(labelText, value, onChange, attrs = {}) {
     const label = document.createElement('label');
@@ -962,6 +1038,9 @@
     if (!ch) return;
     $('clone-name').value = `${ch.labelStr}_copy`;
     $('clone-colour').value = '#000080';
+    renderCloneSwatches();
+    if (cloneSwatches.firstElementChild) cloneColour.value = cloneSwatches.firstElementChild.dataset.colour;
+    updateCloneSwatchSelection();
     $('clone-apply').checked = false;
     $('clone-filter-set').disabled = true;
     renderFilterOptions();
@@ -977,7 +1056,7 @@
     const ds = src.parent;
     const ch = src.clone();
     ch.labelStr = $('clone-name').value.trim() || `${src.labelStr}_copy`;
-    ch.color = colour.hexToColour($('clone-colour').value);
+    ch.color = colour.hexToColour(cloneColour.value);
     ch.properties.set('label', ch.labelStr);
     ch.properties.set('color', colour.colourToStr(ch.color));
     ds.addChannel(ch);

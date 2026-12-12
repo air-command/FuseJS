@@ -75,6 +75,18 @@
     return { times: times.subarray(0, n), cols: cols.map(c => c.subarray(0, n)) };
   }
 
+  // Repairs isolated out-of-order timestamps (seen in real logs) by interpolating between their neighbours, in place.
+  // Returns the number of samples changed.
+  function repairTimes(t) {
+    let fixes = 0;
+    for (let i = 1; i < t.length; i++) {
+      if (t[i] >= t[i - 1]) continue;
+      if (i + 1 < t.length && t[i + 1] >= t[i - 1]) { t[i] = (t[i - 1] + t[i + 1]) / 2; fixes++; }
+      else if (i >= 2 && t[i] >= t[i - 2]) { t[i - 1] = (t[i - 2] + t[i]) / 2; fixes++; }
+    }
+    return fixes;
+  }
+
   // ----------------------------------------------------------------------- registry
   // Readers appear in the UI (and win detection ties) in registration order, i.e. script load order.
   const READERS = [];
@@ -108,7 +120,7 @@
 
   F.readerUtils = {
     splitLines, isComment, isNumeric, newCollection, newDataSet, addChannel,
-    extractNameAndUnits, parseNumericRows, TIME_UNITS
+    extractNameAndUnits, parseNumericRows, repairTimes, TIME_UNITS
   };
   F.readers = READERS;
   F.registerReader = registerReader;
