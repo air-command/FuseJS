@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fuse – User Guide</title>
+  <link rel="icon" type="image/png" href="img/fuse-logo.png">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font: 15px/1.55 system-ui, "Segoe UI", Arial, sans-serif;
+      color: #222; background: #f3f3f3;
+    }
+    header {
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 24px; background: #fafafa; border-bottom: 1px solid #d0d0d0;
+    }
+    header h1 { margin: 0; font-size: 20px; }
+    header a.back { margin-left: auto; }
+    .layout { display: flex; max-width: 1150px; margin: 0 auto; gap: 24px; padding: 20px 24px 60px; }
+    nav.toc {
+      flex: 0 0 210px; position: sticky; top: 16px; align-self: flex-start;
+      font-size: 14px; background: #fff; border: 1px solid #ddd; border-radius: 4px; padding: 10px 14px;
+    }
+    nav.toc ol { margin: 0; padding-left: 18px; }
+    nav.toc li { margin: 3px 0; }
+    main { flex: 1; min-width: 0; background: #fff; border: 1px solid #ddd; border-radius: 4px; padding: 8px 28px 28px; }
+    h2 { margin-top: 32px; padding-bottom: 4px; border-bottom: 1px solid #e2e2e2; font-size: 20px; }
+    h3 { margin-top: 22px; font-size: 16px; }
+    a { color: #2f6fca; }
+    kbd {
+      display: inline-block; padding: 0 5px; font: 12px/18px ui-monospace, Consolas, monospace;
+      background: #f6f6f6; border: 1px solid #c4c4c4; border-bottom-width: 2px; border-radius: 3px;
+    }
+    code { font: 13px ui-monospace, Consolas, monospace; background: #f2f2f2; padding: 1px 4px; border-radius: 3px; }
+    table { border-collapse: collapse; margin: 10px 0; width: 100%; }
+    th, td { text-align: left; vertical-align: top; padding: 5px 10px; border-bottom: 1px solid #e6e6e6; }
+    th { background: #f5f7fa; font-weight: 600; }
+    td:first-child { white-space: nowrap; }
+    .note { background: #eef4fc; border-left: 3px solid #5c8fd6; padding: 8px 12px; margin: 12px 0; }
+    pre {
+      font: 13px/1.45 ui-monospace, Consolas, monospace; background: #f6f6f6; border: 1px solid #e0e0e0;
+      border-radius: 3px; padding: 8px 12px; overflow-x: auto;
+    }
+    nav.toc .annexes { margin-top: 10px; }
+    .ui { font-weight: 600; }
+    @media (max-width: 800px) {
+      .layout { flex-direction: column; padding: 12px; }
+      nav.toc { position: static; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <img src="img/fuse-logo.png" width="32" height="32" alt="Fuse logo">
+    <h1>Fuse User Guide</h1>
+    <a class="back" id="back" href="index.html">&larr; Back to Fuse</a>
+  </header>
+  <script>
+    // When opened from Fuse, return to that tab (keeping its loaded data) instead of starting a new instance.
+    document.getElementById('back').addEventListener('click', e => {
+      const app = window.opener;
+      if (!app || app.closed) return;
+      e.preventDefault();
+      app.focus();
+      window.close();
+    });
+  </script>
+
+  <div class="layout">
+    <nav class="toc" aria-label="Contents">
+      <strong>Contents</strong>
+      <ol>
+        <li><a href="#overview">Overview</a></li>
+        <li><a href="#start">Getting started</a></li>
+        <li><a href="#screen">The Fuse window</a></li>
+        <li><a href="#loading">Loading data</a></li>
+        <li><a href="#tree">Data tree &amp; properties</a></li>
+        <li><a href="#navigate">Navigating the plot</a></li>
+        <li><a href="#modes">Edit modes</a></li>
+        <li><a href="#scaling">Scaling</a></li>
+        <li><a href="#measure">Measuring</a></li>
+        <li><a href="#clone">Clone &amp; filters</a></li>
+        <li><a href="#spectrum">Spectrum (FFT)</a></li>
+        <li><a href="#files">Saving &amp; exporting</a></li>
+        <li><a href="#options">Options</a></li>
+        <li><a href="#keys">Keyboard &amp; mouse reference</a></li>
+        <li><a href="#tips">Tips &amp; troubleshooting</a></li>
+      </ol>
+      <div class="annexes"><strong>Annexes</strong></div>
+      <ol type="A">
+        <li><a href="#csv-format">Generic CSV file format</a></li>
+      </ol>
+    </nav>
+
+    <main>
+      <h2 id="overview">1. Overview</h2>
+      <p>
+        Fuse is a waveform analysis tool for any time based data such as from flight computers, load cell data aquisition systems, simulations, audio etc.
+        It lets you overlay many data channels on a common time axis, line them up, scale them, take measurements, derive new channels with filters, and look at their frequency content.
+        It also allows you to output that data into separate frames to overlay on video. 
+      </p>
+
+      <h2 id="start">2. Getting started</h2>
+      <ol>
+        <li>Open <code>index.html</code> in a modern browser (Chrome, Edge, Firefox or Safari), or serve the folder with any static web server.</li>
+        <li>Click <span class="ui">+ Add Data</span> (or press <kbd>+</kbd>) and pick a data file. You can also drag files straight onto the plot.</li>
+        <li>Fuse detects the file type and adds a new <em>data set</em> with one <em>channel</em> per column of data.</li>
+        <li>Drag the plot with the left mouse button to pan, and use the mouse wheel to zoom in time. Press <kbd>F</kbd> to fit everything in time.</li>
+        <li>Save your work as a <code>.fus</code> file with <kbd>Ctrl</kbd>+<kbd>S</kbd>.</li>
+      </ol>
+
+      <h2 id="screen">3. The Fuse window</h2>
+      <table>
+        <tr><th>Area</th><th>Purpose</th></tr>
+        <tr><td>Menu bar</td><td><span class="ui">File</span>, <span class="ui">Edit</span>, <span class="ui">View</span>, <span class="ui">Scale</span> and <span class="ui">Help</span> menus. Options that can be on together (Cross Cursor, Measure Bars, Slope) show a tick when turned on.</td></tr>
+        <tr><td>Toolbar</td><td>The File, Edit, View, Scale and Help menus.</td></tr>
+        <tr><td>Data tools</td><td><span class="ui">+ Add Data</span> button and the <span class="ui">Mode</span> box that selects the current <a href="#modes">edit mode</a>, just above the Data panel.</td></tr>
+        <tr><td>Data panel</td><td>The <a href="#tree">data tree</a>, with <span class="ui">FFT</span>, <span class="ui">Clone</span>, <span class="ui">&minus;</span> (delete) and <span class="ui">+</span> (add data) buttons. Drag the bar between the Data and Properties panels to resize them.</td></tr>
+        <tr><td>Properties panel</td><td>The editable properties of the selected tree item.</td></tr>
+        <tr><td>Plot</td><td>The waveforms, one vertical scale column per channel, and the time axis. Drag the splitter between the side panel and the plot to resize them.</td></tr>
+        <tr><td>Status bar</td><td>The current mode, a summary of the loaded data, how long the last render took, and the time under the mouse pointer.</td></tr>
+      </table>
+
+      <h2 id="loading">4. Loading data</h2>
+      <p>
+        Use <span class="ui">+ Add Data</span>, the <span class="ui">+</span> button in the Data panel, or press <kbd>+</kbd>.
+        Choose a file; Fuse examines its contents and selects the matching reader. The detected type is shown in the
+        dialog and you can override it with the <span class="ui">File type</span> box before clicking <span class="ui">OK</span>.
+        You can also drop one or more data files (or a <code>.fus</code> file) onto the plot.
+      </p>
+      <table>
+        <tr><th>Reader</th><th>Data</th></tr>
+        <tr><td>Generic CSV</td><td>Comma-separated columns with a time column and header rows for names and units. A single header row with units in brackets, such as <code>Altitude (ft)</code>, is also accepted (for example Featherweight Raven exports). Empty cells are shown as gaps. See <a href="#csv-format">Annex A</a> to create your own files.</td></tr>
+        <tr><td>Event Strings</td><td>Time-stamped text events.</td></tr>
+        <tr><td>OpenRocket CSV</td><td>Simulation exports from OpenRocket.</td></tr>
+        <tr><td>Water Rocket Simulator</td><td>CSV exports from the Water Rocket Simulator: acceleration, altitude (m and ft), velocity and thrust.</td></tr>
+        <tr><td>Eggtimer Quantum</td><td>Eggtimer Quantum flight computer logs.</td></tr>
+        <tr><td>Stratologger CF</td><td>PerfectFlite Stratologger CF flight logs.</td></tr>
+        <tr><td>Stratologger CF (<code>.pf2</code>)</td><td>PerfectFlite Stratologger CF <code>.pf2</code> exports: altitude, velocity, temperature and voltage. The flight summary at the top of the file (serial number, apogee, ground elevation, deployment settings and times, currents, comments, etc.) is shown as data set properties.</td></tr>                <tr><td>PerfectFlite Alt15K (<code>.pfa</code>)</td><td>PerfectFlite Alt15K altimeter downloads: altitude above ground in feet, sampled at 10 samples per second. The ground elevation, apogee and comments from the file header are shown as data set properties.</td></tr>
+        <tr><td>Featherweight Raven (<code>.FIPa</code>)</td><td>Binary flight logs from a Featherweight Raven, saved by the Featherweight Interface Program. The reader gives three data sets. <em>Flight</em> is sampled at 20 per second: baro pressure and the baro altitude worked out from it, accelerometer and baro velocity, the apogee estimate, battery voltage, apogee/main/3rd/4th pyro voltages, current draw, temperature and the raw status flags. <em>Axial Accel</em> is sampled at 400 per second and <em>Lateral Accel</em> at 200 per second, both in g. The header (date, flight number, firmware, flight state) and the accelerometer calibration are shown as data set properties. The format is undocumented and was reverse engineered, so the scaling is approximate.</td></tr>
+        <tr><td>HiPerDaq (<code>.hpd</code>)</td><td>Stream logs from a Prime Digital Products HiPerDaq. Only the channels selected for streaming are read, using the configuration stored in the file. <em>High Speed</em> has the analog channels, converted as (raw &divide; gain &minus; offset) &divide; counts per unit and then by the channel's user calibration (units per volt and zero offset) when it is enabled, which gives the same values as the HiPerDaq CSV export, plus any high speed digital channels. <em>Expansion Analog</em>, <em>Expansion Digital</em> and <em>Thermocouples</em> (&deg;C) hold the expansion data. The <em>(raw)</em> data sets have the unconverted ADC counts. The experiment title, description, run number and sample rates are shown as collection properties, together with packet counts and any CRC errors, skipped bytes or repaired timestamps.</td></tr>
+        <tr><td>HiPerDaq CSV</td><td>CSV files exported by the HiPerDaq charting page (<code># HiPerDaq CSV Export</code>): a <code>time_ms</code> column followed by calibrated channels named as <code>name (units)</code>. The experiment title, description, run number and export time are shown as collection properties.</td></tr>
+        <tr><td>WAV audio</td><td><code>.wav</code> audio files; each audio channel becomes a data channel.</td></tr>
+        <tr><td>RockSim engine (<code>.rse</code>)</td><td>Motor thrust, propellant mass and CG curves.</td></tr>
+        <tr><td>RASP engine (<code>.eng</code>)</td><td>Motor thrust curve, plus a propellant mass curve estimated from the impulse delivered.</td></tr>
+      </table>
+
+      <h2 id="tree">5. Data tree &amp; properties</h2>
+      <p>Data is organised in three levels: <strong>collection &rarr; data set &rarr; channel</strong>. Each file you add becomes a data set; each column of data becomes a channel.</p>
+      <ul>
+        <li><strong>Tick box</strong> &ndash; shows or hides the item (and all its children).</li>
+        <li><strong>Scale icon</strong> &ndash; the small icon next to the tick box shows or hides the channel's vertical scale. On a data set or collection it applies to all its channels; a grey icon means some of them are hidden. Hidden scales free up their 50&nbsp;px column and are left out of the cross-cursor readout.</li>
+        <li><strong>Selecting</strong> an item shows its properties in the Properties panel. Edit a value in place and press <kbd>Enter</kbd> to apply it, or <kbd>Esc</kbd> to cancel. Click the <code>color</code> swatch to pick a colour.</li>
+        <li><strong>Delete</strong> the selected item with the <span class="ui">&minus;</span> button or <kbd>Del</kbd>.</li>
+      </ul>
+      <p>
+        <strong>Undo and redo</strong>: <span class="ui">Edit &rarr; Undo</span> (<kbd>Ctrl</kbd>+<kbd>Z</kbd>) reverses the last change to the data:
+        adding data, deleting, cloning (with or without a filter), editing a property, showing or hiding an item or its scale,
+        a right-drag in Scale, Zero, Time Shift or Axis mode, Scale Selected, Match Scale and <kbd>Shift</kbd>+wheel vertical zoom.
+        <span class="ui">Edit &rarr; Redo</span> (<kbd>Ctrl</kbd>+<kbd>Y</kbd> or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd>) applies it again.
+        The menu shows which change will be undone. Panning and zooming in time are not undo steps. The last 100 changes are kept,
+        and the history is cleared when you start a new document or open a file. While you are typing in a property value,
+        <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes the typing instead.
+      </p>
+      <p>Common channel properties:</p>
+      <table>
+        <tr><th>Property</th><th>Meaning</th></tr>
+        <tr><td><code>units</code></td><td>Units shown on the channel's scale and in readouts.</td></tr>
+        <tr><td><code>color</code></td><td>Trace colour.</td></tr>
+        <tr><td><code>scale</code></td><td>Vertical scale factor.</td></tr>
+        <tr><td><code>zero</code></td><td>Vertical (amplitude) offset.</td></tr>
+        <tr><td><code>timeshift</code></td><td>Time offset in milliseconds.</td></tr>
+        <tr><td><code>axis</code></td><td>Vertical position of the channel's axis, in pixels.</td></tr>
+        <tr><td><code>visible</code></td><td><code>1</code> to show the channel, <code>0</code> to hide it.</td></tr>
+        <tr><td><code>showscale</code></td><td><code>1</code> to show the vertical scale, <code>0</code> to hide it.</td></tr>
+      </table>
+
+      <h2 id="navigate">6. Navigating the plot</h2>
+      <table>
+        <tr><th>Action</th><th>Effect</th></tr>
+        <tr><td>Left drag</td><td>Pan in time and vertical position.</td></tr>
+        <tr><td>Mouse wheel</td><td>Zoom time around the pointer. By default wheel up zooms <em>out</em>, as in the original Fuse; this can be reversed in <a href="#options">Options</a>.</td></tr>
+                <tr><td><kbd>Shift</kbd> + mouse wheel</td><td>In Normal mode, zoom the vertical scale of all data channels together, about each channel's zero line. Uses the same wheel direction as time zoom.</td></tr>
+        <tr><td>Double-click (left)</td><td>Zoom in around the pointer.</td></tr>
+        <tr><td>Double-click (right)</td><td>Zoom out around the pointer.</td></tr>
+        <tr><td><kbd>&larr;</kbd> <kbd>&rarr;</kbd></td><td>Pan in time by a tenth of the window (<kbd>Shift</kbd> for a hundredth).</td></tr>
+        <tr><td><kbd>&uarr;</kbd> <kbd>&darr;</kbd></td><td>Pan vertically (<kbd>Shift</kbd> for fine steps).</td></tr>
+        <tr><td><kbd>PgUp</kbd> / <kbd>PgDn</kbd></td><td>Zoom time in / out (<kbd>Shift</kbd> for fine steps).</td></tr>
+        <tr><td><kbd>F</kbd></td><td>Fit the selected item (or everything) in time.</td></tr>
+      </table>
+
+      <h2 id="modes">7. Edit modes</h2>
+      <p>
+        The <span class="ui">Mode</span> box selects what a <strong>right-drag</strong> on the plot does to the
+        <strong>selected item</strong>. When a data set or collection is selected, the change applies to all of its channels.
+      </p>
+      <table>
+        <tr><th>Mode</th><th>Key</th><th>Right-drag effect</th></tr>
+        <tr><td>Normal</td><td><kbd>N</kbd> or <kbd>Esc</kbd></td><td>No editing; right-drag does nothing.</td></tr>
+        <tr><td>Scale</td><td><kbd>S</kbd></td><td>Drag up/down to change the vertical scale.</td></tr>
+        <tr><td>Zero</td><td><kbd>Z</kbd></td><td>Drag up/down to move the waveform vertically; it follows the mouse.</td></tr>
+        <tr><td>Time Shift</td><td><kbd>T</kbd></td><td>Drag left/right to shift the waveform in time, for example to line up launch events from different recorders.</td></tr>
+        <tr><td>Axis</td><td><kbd>A</kbd></td><td>Drag up/down to move the channel's axis (and its scale) on screen.</td></tr>
+      </table>
+      <p>
+        When any mode other than Normal is active, the <span class="ui">Mode</span> box and the mode in the status bar
+        turn the mode's colour (Scale blue, Zero green, Time Shift orange, Axis purple), and the plot cursor shows a
+        matching badge with the mode's letter (<strong>S</strong>, <strong>Z</strong>, <strong>T</strong> or <strong>A</strong>).
+      </p>
+
+      <h2 id="scaling">8. Scaling</h2>
+      <ul>
+        <li><span class="ui">Scale &rarr; Scale Selected</span> &ndash; scales the selected item's amplitude to fit the screen.</li>
+        <li><span class="ui">Scale &rarr; Fit Time</span> (<kbd>F</kbd>) &ndash; fits the selected item, or everything, in time.</li>
+        <li><span class="ui">Scale &rarr; Store Scale</span> (<kbd>Shift</kbd>+<kbd>S</kbd>) then <span class="ui">Match Scale</span> (<kbd>Shift</kbd>+<kbd>M</kbd>) &ndash; copies the scale of one waveform to another so they can be compared directly. Select the source, store, select the target, then match.</li>
+      </ul>
+
+      <h2 id="measure">9. Measuring</h2>
+      <h3>Cross cursor (<kbd>X</kbd>)</h3>
+      <p>Shows a cross-hair that follows the mouse, with the value of every visible channel (whose scale is shown) at the cursor time.</p>
+      <h3>Measure bars (<kbd>M</kbd>)</h3>
+      <p>Hold <kbd>Shift</kbd> and left-drag on the plot to place two vertical bars. The time of each bar and the time difference (Delta) between them are shown. Placing bars turns them on automatically.</p>
+      <h3>Slope (<kbd>L</kbd>)</h3>
+      <p>Shows the slope of the selected channel between the measure bars (in units per second), along with its values at each bar &ndash; for example the average climb rate over an interval.</p>
+
+      <h2 id="clone">10. Clone &amp; filters</h2>
+      <p>
+        Select a channel and click <span class="ui">Clone</span> to make a copy of it. Give it a name and colour, and optionally
+        tick <span class="ui">Apply filter</span> to process the data:
+      </p>
+      <table>
+        <tr><th>Filter</th><th>Description</th></tr>
+        <tr><td>Moving Window Average</td><td>Smooths the data with a moving average.</td></tr>
+        <tr><td>Unit Conversion</td><td>Converts units, grouped by type (length, mass, force, speed, acceleration, pressure, temperature, impulse, time, other). You can also enter a custom factor and offset.</td></tr>
+        <tr><td>Derivative (d/dt)</td><td>Rate of change per second, using the least-squares slope over an odd window of samples. A 3-sample window is a central difference; wider windows reduce noise. For example altitude &rarr; velocity &rarr; acceleration.</td></tr>
+        <tr><td>Integral (&int;dt)</td><td>Cumulative trapezoidal integral. You can first subtract a baseline (the mean of the first N seconds, or a fixed value) to remove sensor bias, and set an initial value. For example acceleration &rarr; velocity, or thrust &rarr; impulse. The total is recorded in the new channel's <code>filter</code> property.</td></tr>
+        <tr><td>Combine Channels</td><td>Combines the channel with other channels you tick: average, add, subtract (this &minus; others), multiply, divide (this &divide; others), minimum, maximum, or magnitude &radic;(&Sigma;x&sup2;) (for example the total acceleration from a 3-axis sensor). Channels can come from any data set, even with different sample rates, durations or time shifts.</td></tr>
+      </table>
+      <p>
+        Unit conversions and combined channels keep the same vertical scale as the channel being cloned, so the result can be compared
+        with it directly. Derivatives, integrals, products and ratios are in different units, so they are scaled to fit the plot.
+      </p>
+      <p>
+        The derivative and integral use the real sample times, so irregular sampling is handled correctly. New units are
+        chosen automatically (for example <code>m</code> &rarr; <code>m/s</code> &rarr; <code>m/s²</code>, or <code>N</code> &rarr; <code>N·s</code>), and you can override them.
+      </p>
+      <p>
+        <b>Combine Channels</b> uses the sample times of the channel being cloned, so to keep the most detail, clone the channel with the
+        highest sample rate. The other channels are resampled onto those times using linear interpolation or the nearest sample,
+        taking their time shifts into account. Values are combined as displayed, after the <code>zero</code> offset and <code>conversion</code> factor.
+        Where a channel has no data (outside its time range), you can combine the channels that do have data (the default for
+        average, minimum and maximum), leave a gap (the default for the other operations), or treat the missing values as 0. Treating them
+        as 0 makes the result cover the full length of all the channels, so two channels of different lengths can be added end to end.
+        If that extends beyond the cloned channel's own time range, extra samples are added at its sample interval and the result is put
+        in a new data set (named after the original with <i>(combined)</i>), because the channels of a data set share one set of sample times.
+        The dialog warns you if the channels have different units.
+      </p>
+
+      <h2 id="spectrum">11. Spectrum (FFT)</h2>
+      <p>
+        Select a channel and choose <span class="ui">View &rarr; Spectrum (FFT)&hellip;</span>, click <span class="ui">FFT</span>, or press <kbd>P</kbd>.
+        The dialog shows a Welch-averaged, windowed peak-amplitude spectrum.
+      </p>
+      <table>
+        <tr><th>Setting</th><th>Description</th></tr>
+        <tr><td>Range</td><td>The visible window, the span between the measure bars, or the entire channel.</td></tr>
+        <tr><td>Window</td><td>Hann, Hamming, Blackman, Flat top or Rectangular. Hann suits most data; Flat top gives the most accurate peak amplitudes.</td></tr>
+        <tr><td>FFT size</td><td>Segment length. Larger sizes give finer frequency resolution; smaller sizes average more segments for a smoother spectrum.</td></tr>
+        <tr><td>Detrend</td><td>Removes the mean or a linear trend from each segment so offsets and drift don't swamp the low frequencies.</td></tr>
+        <tr><td>Amplitude</td><td>dB or linear.</td></tr>
+        <tr><td>Frequency axis</td><td>Linear or logarithmic, with optional minimum and maximum frequency.</td></tr>
+      </table>
+      <p>
+        The strongest peaks are listed beside the plot; hover over the spectrum to read off values. Click
+        <span class="ui">Export CSV</span> to download the spectrum. Irregularly sampled data and gaps are resampled onto a uniform grid first.
+      </p>
+
+      <h2 id="files">12. Saving &amp; exporting</h2>
+      <table>
+        <tr><th>Command</th><th>Shortcut</th><th>Description</th></tr>
+        <tr><td>File &rarr; New</td><td><kbd>Ctrl</kbd>+<kbd>N</kbd></td><td>Start a new, empty document.</td></tr>
+        <tr><td>File &rarr; Open&hellip;</td><td><kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>Open a <code>.fus</code> file.</td></tr>
+        <tr><td>File &rarr; <em>recent file</em></td><td></td><td>Reopen one of the last 10 files used (see <a href="#recent">Recent files</a> below).</td></tr>
+        <tr><td>File &rarr; Clear Recent Files</td><td></td><td>Empty the recent files list.</td></tr>
+        <tr><td>File &rarr; Save</td><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Save the document.</td></tr>
+        <tr><td>File &rarr; Save As&hellip;</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd></td><td>Save the document under a new name.</td></tr>
+        <tr><td>File &rarr; Save View as PNG&hellip;</td><td></td><td>Export the current plot as an image.</td></tr>
+        <tr><td>File &rarr; Export Video Overlay&hellip;</td><td><kbd>V</kbd></td><td>Export transparent PNG frames that show the data animated over a video (see below).</td></tr>
+      </table>
+      <p>
+        A <code>.fus</code> file is JSON and stores all data, channel properties and the current view. It uses the same
+        format as the original C++ Fuse application.
+      </p>
+      <div class="note">
+        When Fuse is served from <code>http://localhost</code>, Chrome and Edge can save straight back to the same
+        <code>.fus</code> file. Other browsers, or opening <code>index.html</code> directly from disk, download the file instead.
+        Fuse warns you before closing the page if there are unsaved changes.
+      </div>
+      <h3 id="recent">Recent files</h3>
+      <p>
+        The <span class="ui">File</span> menu lists the 10 most recently used files, newest first. When no data is loaded
+        they are also listed in the middle of the plot. The list includes <code>.fus</code> documents you open or save, and
+        data files you add. Choosing a <code>.fus</code> file opens it in place of the current document. Choosing a data
+        file adds it again with the same reader (shown next to its name).
+      </p>
+      <ul>
+        <li>In Chrome and Edge, Fuse remembers a link to the file itself, so it always opens the current version on disk,
+          and <span class="ui">Save</span> writes back to a reopened <code>.fus</code> file. The browser may ask for
+          permission to read the file again. Files added through the <span class="ui">Add Data</span> dialog are
+          remembered as a copy instead; drag a file onto the plot to have it remembered as a link.</li>
+        <li>In other browsers Fuse keeps a copy of the file (up to 32&nbsp;MB) as it was when you opened or saved it.</li>
+        <li>If a file has been moved or deleted, Fuse offers to remove it from the list.</li>
+        <li>The list is stored in your browser for this copy of Fuse. Nothing is uploaded.</li>
+      </ul>
+
+      <h3 id="overlay">Video overlay export</h3>
+      <p>
+        <span class="ui">File &rarr; Export Video Overlay&hellip;</span> (<kbd>V</kbd>) renders a sequence of transparent PNG images,
+        one per video frame, that you can lay over flight video in a video editor or with ffmpeg.
+      </p>
+      <ul>
+        <li><strong>Elements</strong> &ndash; pick a channel (or <em>Time</em>) and click <span class="ui">Add</span>. Numeric channels can be shown as a
+          <em>Value</em> (a label / value pair such as <code>Altitude 210.2 m</code>) or as a <em>Graph</em> whose pip moves along the curve over time;
+          the line ahead of the pip is faded. Event channels show the most recent event. Values are interpolated between samples and use the
+          channel's zero and conversion, like the cross-cursor readout.</li>
+        <li><strong>Layout</strong> &ndash; drag elements on the preview to move them and drag the blue corner handle to resize. Edges and centres snap
+          to the frame, the dashed safe margin and other elements (hold <kbd>Alt</kbd> to drag freely). Arrow keys nudge the selected element
+          (<kbd>Shift</kbd> = 10&nbsp;px) and <kbd>Del</kbd> removes it. Exact positions can be typed in the properties.</li>
+        <li><strong>Style</strong> &ndash; each element has its own font, text colour, background colour and opacity, corner radius, padding and
+          drop shadow (colour, opacity, blur and offset) so the text and lines stand out against the video. <span class="ui">Copy style to all</span>
+          applies the selected element's style to the others.</li>
+        <li><strong>Frame</strong> &ndash; the frame size defaults to Full HD (1920 &times; 1080) and the frame rate to 30 fps. With
+          <em>Scale layout with frame size</em> ticked, changing the size keeps each element in proportion and anchored to its nearest edge.</li>
+        <li><strong>Range</strong> &ndash; export the entire timeline, the visible window, or the span between the measure bars.</li>
+        <li><strong>Preview</strong> &ndash; scrub the time slider or press &#9654; to play in real time. The preview background (checkerboard,
+          colours or an image such as a still from your video) is only for positioning and is not exported.</li>
+      </ul>
+      <p>
+        Frames are drawn and PNG-encoded in background workers, so Fuse stays responsive and you can close the dialog while the export runs;
+        progress is shown in the status bar (click it to reopen the dialog). Chrome and Edge can write the frames straight into a folder;
+        otherwise they are downloaded as a ZIP file (split into parts for very long exports). Files are named
+        <code>prefix_000000.png</code>, <code>prefix_000001.png</code>, &hellip; The dialog shows a matching ffmpeg command, for example:
+      </p>
+      <p><code>ffmpeg -framerate 30 -i overlay_%06d.png -c:v prores_ks -profile:v 4444 -pix_fmt yuva444p10le overlay.mov</code></p>
+      <p>The layout, frame size, frame rate, range and file name prefix are saved in the <code>.fus</code> file.</p>
+
+      <h2 id="options">13. Options</h2>
+      <p>Open with <span class="ui">View &rarr; Options&hellip;</span> or <kbd>O</kbd>.</p>
+      <ul>
+        <li><strong>Smooth plots</strong> &ndash; draws anti-aliased lines.</li>
+        <li><strong>Mouse wheel up zooms in</strong> &ndash; reverses the default wheel zoom direction.</li>
+        <li><strong>Plot background colour</strong> &ndash; colour behind the plotted channels.</li>
+        <li><strong>Time marker line colour</strong> &ndash; colour of the vertical lines drawn at each time-axis tick.</li>
+        <li><strong>Vertical scale background opacity</strong> &ndash; how opaque the white panel behind each vertical scale is (0% = fully transparent).</li>
+                <li><strong>Plot text size</strong> &ndash; enlarges the text of the vertical scales, time axis, channel labels and measurement bar readouts by up to 3 pixels (Normal is the smallest). The vertical scales widen slightly with the text so their values and labels keep clear of each other.</li>        <li><strong>Light Mode</strong> &ndash; preset that restores the original white background, light grey time marker lines and 45% scale background opacity.</li>
+        <li><strong>Grey Mode</strong> &ndash; preset with a grey background (RGB 210,210,210), mid grey time marker lines (RGB 195,195,195) and 15% scale background opacity.</li>
+        <li><strong>Dark Mode</strong> &ndash; preset with a near-black background (RGB 10,10,10), dark grey time marker lines (RGB 46,46,46) and 15% scale background opacity.</li>
+        <li>Presets only fill in the fields above; click <span class="ui">OK</span> to apply them.</li>
+      </ul>
+
+      <h2 id="keys">14. Keyboard &amp; mouse reference</h2>
+      <table>
+        <tr><th>Key / action</th><th>Command</th></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>N</kbd> / <kbd>O</kbd> / <kbd>S</kbd></td><td>New / Open / Save</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd></td><td>Save As</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>Undo</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>Y</kbd> or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd></td><td>Redo</td></tr>
+        <tr><td><kbd>+</kbd></td><td>Add data</td></tr>
+        <tr><td><kbd>Del</kbd></td><td>Delete the selected item</td></tr>
+        <tr><td><kbd>N</kbd> <kbd>S</kbd> <kbd>Z</kbd> <kbd>T</kbd> <kbd>A</kbd></td><td>Normal, Scale, Zero, Time Shift, Axis mode</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>Back to Normal mode; closes menus and dialogs</td></tr>
+        <tr><td><kbd>X</kbd> / <kbd>M</kbd> / <kbd>L</kbd></td><td>Cross cursor / Measure bars / Slope</td></tr>
+        <tr><td><kbd>P</kbd></td><td>Spectrum (FFT) of the selected channel</td></tr>
+        <tr><td><kbd>V</kbd></td><td>Export video overlay</td></tr>
+        <tr><td><kbd>F</kbd></td><td>Fit time</td></tr>
+        <tr><td><kbd>Shift</kbd>+<kbd>S</kbd> / <kbd>Shift</kbd>+<kbd>M</kbd></td><td>Store scale / Match scale</td></tr>
+        <tr><td><kbd>O</kbd></td><td>Options</td></tr>
+        <tr><td><kbd>?</kbd></td><td>Quick help and shortcuts</td></tr>
+        <tr><td><kbd>&larr;</kbd> <kbd>&rarr;</kbd> <kbd>&uarr;</kbd> <kbd>&darr;</kbd></td><td>Pan (<kbd>Shift</kbd> = fine)</td></tr>
+        <tr><td><kbd>PgUp</kbd> / <kbd>PgDn</kbd></td><td>Zoom time in / out (<kbd>Shift</kbd> = fine)</td></tr>
+        <tr><td>Left drag</td><td>Pan</td></tr>
+        <tr><td><kbd>Shift</kbd> + left drag</td><td>Place measure bars</td></tr>
+        <tr><td>Right drag</td><td>Edit the selected item using the current mode</td></tr>
+        <tr><td>Mouse wheel</td><td>Zoom time around the pointer</td></tr>
+        <tr><td><kbd>Shift</kbd> + mouse wheel</td><td>Zoom vertical scale of all channels (Normal mode)</td></tr>
+        <tr><td>Double-click</td><td>Zoom in (left) / out (right)</td></tr>
+      </table>
+      <p>Menus can also be used from the keyboard: arrow keys move between items, <kbd>Home</kbd>/<kbd>End</kbd> jump to the first/last item, and <kbd>Esc</kbd> closes the menu.</p>
+
+      <h2 id="tips">15. Tips &amp; troubleshooting</h2>
+      <ul>
+        <li><strong>Single-key shortcuts don't work</strong> &ndash; they are ignored while typing in a text box. Click the plot to give it focus.</li>
+        <li><strong>Right-drag does nothing</strong> &ndash; select an item in the data tree and choose a mode other than Normal.</li>
+        <li><strong>Wrong file type detected</strong> &ndash; pick the correct reader in the <span class="ui">File type</span> box of the Add Data dialog.</li>
+        <li><strong>Too many scales crowd the plot</strong> &ndash; hide scales you don't need with the scale icon in the data tree.</li>
+        <li><strong>Lining up two flights</strong> &ndash; select one data set, switch to Time Shift mode (<kbd>T</kbd>) and right-drag until the events line up.</li>
+        <li><strong>Large files</strong> &ndash; Fuse draws only what is on screen with a min/max envelope, so even millions of samples stay responsive.</li>
+      </ul>
+
+      <h2 id="csv-format">Annex A. Generic CSV file format</h2>
+      <p>
+        The <span class="ui">Generic CSV</span> reader lets you load data from any source &ndash; your own flight computer, a data logger,
+        a spreadsheet or a script &ndash; as long as the file follows the rules below. Each file becomes one data set, and each column after
+        the time column becomes one channel.
+      </p>
+
+      <h3>A.1 File layout</h3>
+      <p>A file is plain text, one row per line, made up of these parts in order:</p>
+      <ol>
+        <li><strong>Optional comment lines</strong> &ndash; any number of lines starting with <code>#</code>, and empty lines.</li>
+        <li><strong>Header</strong> &ndash; the channel names, in one of the two layouts described below.</li>
+        <li><strong>Data rows</strong> &ndash; one row per sample: the time followed by one value for each channel.</li>
+      </ol>
+      <p>Two header layouts are supported. Fuse works out which one is used from the line after the names row.</p>
+
+      <h3>A.2 Layout 1: names row + units row</h3>
+      <p>The first row holds the column names and the second row holds the units of each column.</p>
+<pre># Test flight 3, 28 Nov 2026
+Time,Altitude,Velocity,Acceleration,Battery
+s,ft,ft/s,g,V
+0.00,0.0,0.0,1.00,8.41
+0.05,1.2,48.5,9.80,8.38
+0.10,4.9,96.1,9.62,8.37
+0.15,11.0,142.8,9.45,8.37</pre>
+      <ul>
+        <li>The first cell of the units row must be <code>s</code>, <code>sec</code> or <code>seconds</code> (any letter case). Time is always in seconds in this layout.</li>
+        <li>Each channel is named exactly as written in the names row, and its units are taken from the same column of the units row.
+          A missing or empty units cell gives the channel no units.</li>
+      </ul>
+
+      <h3>A.3 Layout 2: single header row with units in brackets</h3>
+      <p>There is only one header row, and the units are written in round brackets after each name. The data starts on the very next line.</p>
+<pre>Time (ms),Altitude (ft),Velocity (ft/s),Pressure (kPa),Temperature (C)
+0,0.0,0.0,101.32,21.5
+10,0.4,24.1,101.31,21.5
+20,1.2,48.5,101.29,21.5
+30,2.6,72.4,101.27,21.6</pre>
+      <ul>
+        <li>The units of the time column can be <code>s</code>, <code>sec</code>, <code>seconds</code> or <code>ms</code> (milliseconds), in any letter case.
+          If the time column has no units (just <code>Time</code>), seconds are assumed. Any other time units are rejected.</li>
+        <li>The text before the brackets becomes the channel name and the text inside them becomes its units, so
+          <code>Velocity (ft/s)</code> gives a channel named <em>Velocity</em> with units <em>ft/s</em>.
+          A column without brackets has no units.</li>
+        <li>If two columns would end up with the same name, such as <code>Altitude (ft)</code> and <code>Altitude (m)</code>,
+          both keep their full header text as their name so they can be told apart.</li>
+        <li>A header cell may also be wrapped in square brackets, e.g. <code>[Altitude (ft)]</code>; the square brackets are removed.
+          Units must use round brackets &ndash; <code>Altitude [ft]</code> is read as a name with no units.</li>
+      </ul>
+
+      <h3>A.4 The time column</h3>
+      <ul>
+        <li>The <strong>first column</strong> must be the time column and its name must be <code>Time</code> (any letter case, optionally followed
+          by units in brackets).</li>
+        <li>Times are numbers in seconds (or milliseconds in layout 2). They can start at any value, including negative values (for example
+          time relative to launch), and do <strong>not</strong> need to be evenly spaced.</li>
+        <li>Times should be in increasing order (repeated times are allowed). Files with times out of order still load, but filters and
+          the spectrum refuse to work on them and drawing is slower.</li>
+      </ul>
+
+      <h3>A.5 Data rows</h3>
+      <ul>
+        <li>Each row holds the time followed by one value per channel, in the same order as the header.</li>
+        <li>Numbers use a dot as the decimal separator and no thousands separators, e.g. <code>1234.5</code>. Signs and scientific notation
+          such as <code>-3.2e-4</code> are fine.</li>
+        <li><strong>Gaps:</strong> leave a cell empty (or write a non-numeric value) to mark a missing sample. It is shown as a gap in the plot.
+          Rows with fewer cells than the header are filled with gaps; extra cells beyond the last header column are ignored.
+          This makes it easy to combine channels recorded at different rates in one file:</li>
+      </ul>
+<pre>Time,Altitude,Acceleration
+s,m,g
+0.000,0.0,1.02
+0.010,,4.85
+0.020,,9.71
+0.050,1.6,9.68</pre>
+      <ul>
+        <li>Rows whose first cell is not a number are skipped, as are empty lines and lines starting with <code>#</code>.
+          You can use this to add notes or a summary at the end of the file.</li>
+        <li>All channel values are read as numbers. Text values (such as flight-state names) cannot be loaded with this reader.</li>
+      </ul>
+
+      <h3>A.6 General rules</h3>
+      <table>
+        <tr><th>Item</th><th>Rule</th></tr>
+        <tr><td>Separator</td><td>Comma (<code>,</code>) only. Semicolon- and tab-separated files are not supported.</td></tr>
+        <tr><td>Quotes</td><td>Not supported. Do not put quotes around names or values and do not use commas inside a cell.
+          A quoted number is read as a gap, and a row with a quoted time is skipped.</td></tr>
+        <tr><td>Spaces</td><td>Spaces around cells are ignored, so <code>0.05, 1.2, 48.5</code> is fine.</td></tr>
+        <tr><td>Comments</td><td>Lines whose first character is <code>#</code>. Allowed before the header and among the data rows, but
+          <strong>not</strong> between the names row and the units row (layout 1) or between the header and the first data row (layout 2).</td></tr>
+        <tr><td>Empty lines</td><td>Ignored, with the same placement restriction as comments.</td></tr>
+        <tr><td>Trailing commas</td><td>Empty cells at the end of the names row are ignored, so a trailing comma does not create an extra channel.</td></tr>
+        <tr><td>Line endings</td><td>Windows (CR LF), Unix (LF) or classic Mac (CR).</td></tr>
+        <tr><td>Encoding</td><td>UTF-8 (with or without a byte order mark) or plain ASCII.</td></tr>
+        <tr><td>File name</td><td>Any name; <code>.csv</code> is recommended. The file name becomes the label of the data in the data tree.</td></tr>
+        <tr><td>Size</td><td>No fixed limit on rows or columns; files with millions of samples load and stay responsive.</td></tr>
+      </table>
+
+      <h3>A.7 Automatic detection</h3>
+      <p>
+        When you add a file, Fuse recognises it as Generic CSV when the first line that is not a comment has at least two comma-separated
+        columns and starts with <code>Time</code>, and the next line starts with <code>s</code>, <code>sec</code> or <code>seconds</code> (layout 1)
+        or a number (layout 2). If another reader is picked instead, choose <span class="ui">Generic CSV</span> in the <span class="ui">File type</span>
+        box of the Add Data dialog.
+      </p>
+
+      <h3>A.8 Error messages</h3>
+      <table>
+        <tr><th>Message</th><th>Cause and fix</th></tr>
+        <tr><td>Could not find the name 'time' in the first column header</td><td>The first column of the header is not named <code>Time</code>.
+          Move the time column first and rename it.</td></tr>
+        <tr><td>Could not find time units 'seconds' in the first column header</td><td>The line after the names row is neither a units row starting
+          with <code>s</code>/<code>sec</code>/<code>seconds</code> nor a data row starting with a number, or (layout 2) the time units are not
+          <code>s</code>, <code>sec</code>, <code>seconds</code> or <code>ms</code>. Check for a comment or empty line straight after the header,
+          and convert times in minutes or other units to seconds.</td></tr>
+        <tr><td>No data columns found</td><td>The header only has a time column. Add at least one data column.</td></tr>
+        <tr><td>No data rows found</td><td>No row after the header starts with a numeric time. Check the separator, decimal point and quotes.</td></tr>
+        <tr><td>Unrecognized file format</td><td>The file is empty or contains only comments.</td></tr>
+      </table>
+
+      <h3>A.9 Creating files from a spreadsheet</h3>
+      <ul>
+        <li>Put the time in column A with <code>Time</code> in cell A1, and one channel per column after it.</li>
+        <li>Either put the units in row 2 (with <code>s</code> in A2), or write the units in brackets in row 1 and start the data in row 2.</li>
+        <li>Save as <em>CSV (Comma delimited)</em> or <em>CSV UTF-8</em>. If your computer uses a comma as the decimal separator, check that the
+          saved file uses dots for decimals and commas between cells, and does not contain quotes.</li>
+        <li>Format the cells so numbers are saved with enough decimal places, and remove any title, notes or totals above the header (or start those
+          lines with <code>#</code>).</li>
+      </ul>
+    </main>
+  </div>
+</body>
+</html>

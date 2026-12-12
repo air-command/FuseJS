@@ -197,6 +197,11 @@ dialog input[type=text], dialog input[type=number], dialog select {
 }
 dialog input[type=color] { width: 60px; height: 28px; }
 dialog div.field { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; margin-bottom: 10px; }
+.clone-colour-row { display: flex; align-items: center; gap: 8px; }
+.clone-swatches { display: flex; gap: 4px; }
+.clone-swatches button { width: 24px; height: 24px; padding: 2px; border: 1px solid #888; border-radius: 3px; }
+.clone-swatches button[aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: 1px; }
+.clone-swatches button:focus-visible { outline: 2px solid #2f6fca; outline-offset: 2px; }
 dialog fieldset { border: 1px solid #ddd; border-radius: 4px; margin: 0 0 10px; padding: 10px; }
 dialog fieldset:disabled { opacity: 0.55; }
 dialog .desc { color: #555; margin: 0 0 10px; min-height: 2.6em; }
