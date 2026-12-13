@@ -1,4 +1,4 @@
-// Filters applied to cloned channels: ports of CFilterAverage and CFilterUnitConversion, plus Derivative, Integral and Combine.
+// Filters applied to cloned channels: ports of CFilterAverage and CFilterUnitConversion, plus Derivative, Integral, Combine and Time Stretch.
 // Each filter: { id, name, description, defaults(), apply(channel, options, viewportHeight) } - apply throws on error.
 'use strict';
 (function (F) {
@@ -109,7 +109,7 @@
     ] },
     { name: 'Other', presets: [
       { name: 'Invert waveform', factor: -1.0, units: '' },
-      { name: 'Custom', factor: 1.0, units: '', custom: true }
+      { name: 'Custom (enter factor and offset)', factor: 1.0, units: '', custom: true }
     ] }
   ];
   for (const g of UNIT_GROUPS) for (const p of g.presets) p.offset = p.offset || 0;
@@ -373,7 +373,7 @@
       'sample rates, durations and time shifts.',
     operations: COMBINE_OPS,
     combineUnits,
-    defaults() { return { operation: 'average', includeSelf: true, channelIds: [], missing: 'skip', method: 'linear', units: '' }; },
+    defaults() { return { operation: 'average', includeSelf: true, channelIds: [], missing: 'skip', method: 'linear', units: '', factor: 1, offset: 0 }; },
     // opts.channels: the other DataChannel objects to combine with (resolved by the caller from opts.channelIds).
     apply(ch, opts, viewportHeight) {
       const op = COMBINE_OPS.find(o => o.id === opts.operation);
@@ -384,6 +384,10 @@
       const useSelf = op.ordered || opts.includeSelf !== false;
       const inputs = useSelf ? [ch, ...others] : others;
       if (!others.length) throw new Error('Select at least one other channel to combine with.');
+      const k = opts.factor == null || opts.factor === '' ? 1 : Number(opts.factor);
+      const b = opts.offset == null || opts.offset === '' ? 0 : Number(opts.offset);
+      if (!Number.isFinite(k)) throw new Error('The result factor must be a number.');
+      if (!Number.isFinite(b)) throw new Error('The result offset must be a number.');
       const ds = ch.parent;
       if (!ds || ds.sampleTimes.length < ch.data.length) throw new Error('The channel has no sample times.');
       const n = ch.data.length, own = new Float64Array(n);
@@ -403,19 +407,23 @@
       });
       const out = combine(op.id, values, missing);
       if (!out.some(v => v === v)) throw new Error('The channels do not overlap in time, so there is nothing to combine.');
+      const linear = k !== 1 || b !== 0;
+      if (linear) for (let i = 0; i < out.length; i++) out[i] = out[i] * k + b;
       const units = (opts.units || '').trim() || combineUnits(op.id, inputs.map(c => c.units));
       const decimal = Math.max(...inputs.map(c => c.decimal));
       // Values are already zero-corrected and converted, so this scale (with zero 0) matches the source on screen.
-      // Products and ratios are in different units, so they are auto-scaled instead.
-      const keepScale = op.id !== 'multiply' && op.id !== 'divide';
+      // Products and ratios are in different units, so they are auto-scaled instead, as are results with a zero factor.
+      const keepScale = op.id !== 'multiply' && op.id !== 'divide' && k !== 0;
       const sourceScale = Math.max(F.MIN_SCALE, ch.vertScale * Math.abs(ch.conversion || 1));
       ch.conversion = 1;
       if (targets !== own) moveToNewDataSet(ch, targets);
       finishCalculus(ch, out, units, keepScale ? 0 : viewportHeight,
         `Combine - ${op.short} of ${inputs.map(c => (c === ch && opts.selfLabel) || c.labelStr).join(', ')}` +
         (method === 'nearest' ? ' (nearest sample)' : '') +
-        (missing === 'gap' ? ' (gaps where any is missing)' : missing === 'zero' ? ' (missing values as 0)' : ''));
-      if (keepScale) ch.vertScale = sourceScale;
+        (missing === 'gap' ? ' (gaps where any is missing)' : missing === 'zero' ? ' (missing values as 0)' : '') +
+        (linear ? ` \u00d7 ${+k.toPrecision(10)}` + (b ? ` + ${+b.toPrecision(10)}` : '') : ''));
+      // Like a unit conversion, a linear result keeps the same on-screen position and size.
+      if (keepScale) { ch.vertScale = Math.max(F.MIN_SCALE, sourceScale * Math.abs(k)); ch.zero = b; }
       // Same units as the inputs, so keep their precision; the scale adds decimals itself when zoomed in.
       ch.decimal = decimal;
     }
@@ -445,18 +453,95 @@
     return { before: nb, times: out };
   }
 
-  // A data set's channels share its sample times, so a result with a longer timeline needs a data set of its own.
-  function moveToNewDataSet(ch, displayTimes) {
+  // A data set's channels share its sample times, so a result with a different timeline needs a data set of its own.
+  function moveToNewDataSet(ch, displayTimes, suffix = 'combined') {
     const ds = ch.parent, col = ds.parent;
     if (!col || typeof col.addDataSet !== 'function') throw new Error('The channel is not in a collection.');
     const nds = col.addDataSet();
-    nds.addProperty('label', `${ds.label || 'Data'} (combined)`, DataType.String);
+    nds.addProperty('label', `${ds.label || 'Data'} (${suffix})`, DataType.String);
     nds.setSampleTimesMs(Float64Array.from(displayTimes, t => t - ch.timeShift));
     ds.remove(ch);
     nds.addChannel(ch);
   }
 
-  F.filters = [FilterAverage, FilterUnitConversion, FilterDerivative, FilterIntegral, FilterCombine];
+  // ------------------------------------------------------------------ time stretch
+  const STRETCH_MODES = [
+    { id: 'factor', name: 'Factor (\u00d7)' },
+    { id: 'percent', name: 'Percentage of original (%)' },
+    { id: 'change', name: 'Percentage change (+/\u2212 %)' },
+    { id: 'duration', name: 'New duration (s)' },
+    { id: 'rate', name: 'Sample rate correction (Hz)' }
+  ];
+
+  // Displayed start/end times (ms) of the channel's samples, or null when it has none.
+  function stretchRange(ch) {
+    const r = channelRange(ch);
+    return r && Number.isFinite(r[0]) && Number.isFinite(r[1]) ? r : null;
+  }
+
+  // Multiplier for the sample times from the options; throws if they are invalid.
+  function stretchFactor(ch, opts) {
+    const num = (v, what) => {
+      const x = v == null || v === '' ? NaN : Number(v);
+      if (!Number.isFinite(x)) throw new Error(`The ${what} must be a number.`);
+      return x;
+    };
+    let k;
+    switch (opts.mode) {
+      case 'percent': k = num(opts.percent, 'percentage') / 100; break;
+      case 'change': k = 1 + num(opts.change, 'percentage change') / 100; break;
+      case 'duration': {
+        const r = ch && stretchRange(ch);
+        if (!r || !(r[1] > r[0])) throw new Error('The channel has no duration to stretch.');
+        k = num(opts.duration, 'new duration') * 1000 / (r[1] - r[0]);
+        break;
+      }
+      case 'rate': {
+        const recorded = num(opts.recordedRate, 'recorded sample rate'), actual = num(opts.actualRate, 'actual sample rate');
+        if (!(recorded > 0) || !(actual > 0)) throw new Error('The sample rates must be greater than 0.');
+        k = recorded / actual;
+        break;
+      }
+      default: k = num(opts.factor, 'factor');
+    }
+    if (!(k > 0) || !Number.isFinite(k)) throw new Error('The time stretch factor must be greater than 0.');
+    return k;
+  }
+
+  // Displayed time (ms) the stretch is anchored to, which keeps its position.
+  function stretchAnchor(ch, anchor) {
+    if (anchor === 'zero') return 0;
+    const r = stretchRange(ch);
+    if (!r) return 0;
+    return anchor === 'end' ? r[1] : r[0];
+  }
+
+  const FilterTimeStretch = {
+    id: 'FilterTimeStretch',
+    name: 'Time Stretch',
+    description: 'Multiplies the sample times by a factor, stretching (factor > 1) or compressing (factor < 1) the data in time, ' +
+      'e.g. to correct a logger whose clock or sample rate was wrong. The result is put in a new data set.',
+    modes: STRETCH_MODES,
+    factorFor: stretchFactor,
+    anchorFor: stretchAnchor,
+    rangeOf: stretchRange,
+    defaults() {
+      return { mode: 'factor', factor: 1, percent: 100, change: 0, duration: '', recordedRate: '', actualRate: '', anchor: 'zero' };
+    },
+    apply(ch, opts) {
+      const ds = ch.parent;
+      if (!ds || ds.sampleTimes.length < ch.length) throw new Error('The channel has no sample times.');
+      const k = stretchFactor(ch, opts);
+      const a = stretchAnchor(ch, opts.anchor);
+      const n = ch.length, t = ds.sampleTimes, times = new Float64Array(n);
+      for (let i = 0; i < n; i++) times[i] = a + (t[i] + ch.timeShift - a) * k;
+      moveToNewDataSet(ch, times, `stretched \u00d7${+k.toPrecision(6)}`);
+      const about = opts.anchor === 'start' ? ' about first sample' : opts.anchor === 'end' ? ' about last sample' : '';
+      setFilterProperty(ch, `Time Stretch - \u00d7 ${+k.toPrecision(10)}${about}`);
+    }
+  };
+
+  F.filters = [FilterAverage, FilterUnitConversion, FilterDerivative, FilterIntegral, FilterCombine, FilterTimeStretch];
   F.calculus = { derivative, integral, derivativeUnits, integralUnits };
   F.combine = { resample, combine, combineUnits };
   F.getFilter = id => F.filters.find(f => f.id === id);

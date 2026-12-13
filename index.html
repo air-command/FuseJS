@@ -151,18 +151,25 @@
   <dialog id="dlg-clone">
     <form method="dialog">
       <h2>Clone Channel</h2>
-      <label>New name <input type="text" id="clone-name" required></label>
-      <div class="field">
-        <span>Colour</span>
-        <div class="clone-colour-row">
-          <input type="color" id="clone-colour" value="#000080" aria-label="Colour">
-          <div id="clone-swatches" class="clone-swatches" role="group" aria-label="Suggested channel colours"></div>
+      <div class="clone-name-row">
+        <label class="clone-name">New name <input type="text" id="clone-name" required></label>
+        <div class="field">
+          <span>Colour</span>
+          <div class="clone-colour-row">
+            <input type="color" id="clone-colour" value="#000080" aria-label="Colour">
+            <div id="clone-swatches" class="clone-swatches" role="group" aria-label="Suggested channel colours"></div>
+          </div>
         </div>
       </div>
       <label class="check"><input type="checkbox" id="clone-apply"> Apply filter</label>
       <fieldset id="clone-filter-set" disabled>
-        <label>Filter <select id="clone-filter"></select></label>
+        <label class="inline prominent">Filter <select id="clone-filter"></select></label>
         <p id="clone-desc" class="desc"></p>
+        <div id="clone-formula" class="formula" aria-live="polite">
+          <div class="formula-title">Applied to each sample</div>
+          <div id="clone-formula-main" class="formula-main"></div>
+          <div id="clone-formula-legend" class="formula-legend"></div>
+        </div>
         <div id="clone-options"></div>
       </fieldset>
       <div class="buttons">
@@ -395,7 +402,7 @@
       <div class="about">
         <img class="about-icon" src="img/fuse-logo.png" width="48" height="48" alt="Fuse logo">
         <div>
-          <h2 id="about-title">Fuse, Version 2.0.2</h2>
+          <h2 id="about-title">Fuse, Version 2.0.3</h2>
           <p>Copyright &copy; 2012 - 2027 GKDesign Engineering</p>
           <p class="desc">A waveform viewer for time based data sources such as flight computers, altimeters, load cells, accelerometers, simulations etc. It is designed to assist with data analysis from multiple data sources simultaneously.</p>
           <p class="desc">This is the browser port of the original C++ application.</p>
