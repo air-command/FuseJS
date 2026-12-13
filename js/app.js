@@ -22,7 +22,7 @@
     editMode: 'normal',
     savedScale: 1.0,
     smooth: true,
-    wheelUpZoomsIn: false,
+    wheelUpZoomsIn: true,
     plotBackground: F.DEFAULT_PLOT_BACKGROUND,
     timeGridColour: F.DEFAULT_TIME_GRID_COLOUR,
     scaleBgOpacity: F.DEFAULT_SCALE_BG_OPACITY,
@@ -740,6 +740,132 @@
   }
   $('clone-apply').addEventListener('change', () => { $('clone-filter-set').disabled = !$('clone-apply').checked; });
   cloneFilter.addEventListener('change', renderFilterOptions);
+  // Option handlers run on the inputs themselves, so by the time the event bubbles here the options are up to date.
+  $('clone-options').addEventListener('input', updateCloneFormula);
+  $('clone-options').addEventListener('change', updateCloneFormula);
+
+  // ------------------------------------------------------------------ formula preview
+  const SUBSCRIPTS = '\u2080\u2081\u2082\u2083\u2084\u2085\u2086\u2087\u2088\u2089';
+  const sub = n => String(n).replace(/\d/g, d => SUBSCRIPTS[d]);
+  function fmtNum(v) {
+    const x = v == null || v === '' ? NaN : Number(v);
+    return Number.isFinite(x) ? String(+x.toPrecision(6)).replace('-', '\u2212') : '?';
+  }
+  // " × k + b" with the offset sign folded in; empty when it is the identity.
+  function linearTail(k, b) {
+    const kn = k == null || k === '' ? 1 : Number(k), bn = b == null || b === '' ? 0 : Number(b);
+    let s = kn === 1 ? '' : ` \u00d7 ${fmtNum(kn)}`;
+    if (bn !== 0) s += bn < 0 || Object.is(bn, -0) ? ` \u2212 ${fmtNum(-bn)}` : ` + ${fmtNum(bn)}`;
+    return s;
+  }
+  const channelName = ch => `${ch.labelStr || '(unnamed)'}${ch.units ? ` (${ch.units})` : ''}`;
+  const windowIndices = half => half ? `x[i\u2212${half}] \u2026 x[i+${half}]` : 'x[i]';
+
+  // Returns { lines, legend } describing what the selected filter does to each sample.
+  function filterFormula(f, opts, src) {
+    const srcLegend = src ? `x = ${channelName(src)}` : 'x = source sample';
+    const legend = parts => parts.filter(Boolean).join('  \u00b7  ');
+    switch (f.id) {
+      case 'FilterAverage': {
+        const w = Math.trunc(opts.windowSize);
+        if (!(w > 1)) return { lines: ['y[i] = mean of x over the window'], legend: 'Window size must be greater than 1.' };
+        const half = Math.floor(w / 2);
+        return {
+          lines: [`y[i] = mean( ${windowIndices(half)} )`],
+          legend: legend([srcLegend, `${2 * half + 1} samples centred on i, missing samples skipped; fewer at the ends`])
+        };
+      }
+      case 'FilterUnitConversion': {
+        const p = f.groups[opts.group] && f.groups[opts.group].presets[opts.preset];
+        const units = (opts.units || '').trim();
+        return {
+          lines: [`y = x${linearTail(opts.factor, opts.offset) || ' (unchanged)'}`],
+          legend: legend([srcLegend, `y = new value${units ? ` (${units})` : ''}`, p && !p.custom ? p.name : ''])
+        };
+      }
+      case 'FilterDerivative': {
+        const w = Math.trunc(opts.windowSize);
+        if (!(w >= 3)) return { lines: ['y[i] = dx/dt'], legend: 'Window must be at least 3 samples.' };
+        const half = ((w | 1) - 1) / 2;
+        const lines = half === 1
+          ? ['y[i] = (x[i+1] \u2212 x[i\u22121]) / (t[i+1] \u2212 t[i\u22121])']
+          : [`y[i] = least-squares slope of x vs t over ${windowIndices(half)}`];
+        const units = (opts.units || '').trim() || F.calculus.derivativeUnits(src ? src.units : '');
+        return { lines, legend: legend([srcLegend, 't = time (s)', `y${units ? ` (${units})` : ''} = rate of change per second`]) };
+      }
+      case 'FilterIntegral': {
+        const hasBase = opts.baseline === 'start' || opts.baseline === 'value';
+        const xb = v => hasBase ? `(${v} \u2212 b)` : v;
+        const lines = [
+          `y[i] = y[i\u22121] + \u00bd\u00b7(${xb('x[i]')} + ${xb('x[i\u22121]')})\u00b7(t[i] \u2212 t[i\u22121])`,
+          `y[0] = ${fmtNum(opts.initial || 0)}`
+        ];
+        const units = (opts.units || '').trim() || F.calculus.integralUnits(src ? src.units : '');
+        const base = opts.baseline === 'start' ? `b = mean of x over the first ${fmtNum(opts.baselineSeconds)} s`
+          : opts.baseline === 'value' ? `b = ${fmtNum(opts.baselineValue)}` : '';
+        return { lines, legend: legend([srcLegend, 't = time (s)', base, `y${units ? ` (${units})` : ''} = running total`]) };
+      }
+      case 'FilterCombine': {
+        const op = f.operations.find(o => o.id === opts.operation);
+        const all = state.manager.channels();
+        const others = opts.channelIds.map(id => all.find(c => c.id === id)).filter(Boolean);
+        const inputs = op.ordered || opts.includeSelf ? [src, ...others].filter(Boolean) : others;
+        if (!others.length) {
+          return { lines: ['y = (select channels to combine with)'], legend: srcLegend };
+        }
+        const v = inputs.map((c, i) => `x${sub(i + 1)}`);
+        const n = v.length;
+        let expr;
+        switch (op.id) {
+          case 'average': expr = n > 1 ? `(${v.join(' + ')}) / ${n}` : v[0]; break;
+          case 'sum': expr = v.join(' + '); break;
+          case 'subtract': expr = v.join(' \u2212 '); break;
+          case 'multiply': expr = v.join(' \u00d7 '); break;
+          case 'divide': expr = v.join(' \u00f7 '); break;
+          case 'min': expr = `min(${v.join(', ')})`; break;
+          case 'max': expr = `max(${v.join(', ')})`; break;
+          case 'magnitude': expr = `\u221a(${v.map(s => s + '\u00b2').join(' + ')})`; break;
+          default: expr = '?';
+        }
+        const tail = linearTail(opts.factor, opts.offset);
+        if (tail && /[ +\u2212\u00d7\u00f7]/.test(expr) && !/^\(.*\)$/.test(expr) && !/^(min|max|\u221a)\(/.test(expr)) expr = `(${expr})`;
+        const names = inputs.map((c, i) => `${v[i]} = ${channelName(c)}`);
+        const notes = [
+          inputs.some(c => c !== src && src && (c.parent !== src.parent || c.timeShift !== src.timeShift))
+            ? 'other channels interpolated onto this channel\u2019s sample times' : '',
+          opts.missing === 'skip' && ['average', 'sum', 'min', 'max', 'magnitude'].includes(op.id) && n > 1
+            ? 'channels without data at a sample are left out' : ''
+        ];
+        return { lines: [`y = ${expr}${tail}`], legend: legend([...names, ...notes]) };
+      }
+      case 'FilterTimeStretch': {
+        let k = NaN, a = 0;
+        try { k = f.factorFor(src, opts); a = f.anchorFor(src, opts.anchor); } catch (e) { /* shown as '?' */ }
+        const kStr = fmtNum(k);
+        const as = fmtNum(a / 1000);
+        const line = opts.anchor === 'zero' || !a ? `t\u2032 = t \u00d7 ${kStr}` : `t\u2032 = ${as} + (t \u2212 ${as}) \u00d7 ${kStr}`;
+        return {
+          lines: [line, 'y = x (values unchanged)'],
+          legend: legend(['t = sample time (s)', 't\u2032 = new sample time (s)', srcLegend])
+        };
+      }
+    }
+    return { lines: [], legend: '' };
+  }
+
+  function updateCloneFormula() {
+    const f = F.getFilter(cloneFilter.value);
+    const main = $('clone-formula-main');
+    main.textContent = '';
+    if (!f) return;
+    const { lines, legend } = filterFormula(f, filterOptions[f.id], state.selectedChannel);
+    for (const text of lines) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      main.appendChild(div);
+    }
+    $('clone-formula-legend').textContent = legend;
+  }
 
   function hslToRgb(h, s, l) {
     const c = (1 - Math.abs(2 * l - 1)) * s;
@@ -916,7 +1042,62 @@
       sync();
     } else if (f.id === 'FilterCombine') {
       renderCombineOptions(f, opts, box);
+    } else if (f.id === 'FilterTimeStretch') {
+      renderTimeStretchOptions(f, opts, box);
     }
+    updateCloneFormula();
+  }
+
+  function renderTimeStretchOptions(f, opts, box) {
+    const src = state.selectedChannel;
+    const tm = src && channelTiming(src);
+    if (tm && opts.sourceId !== src.id) {
+      opts.sourceId = src.id;
+      opts.duration = +(tm.end - tm.start).toPrecision(6);
+      opts.recordedRate = tm.rate ? +tm.rate.toPrecision(6) : '';
+    }
+    const mode = selectField('Specify the stretch as', f.modes.map(m => [m.id, m.name]), opts.mode, v => { opts.mode = v; sync(); });
+    const factor = numberField('Multiply times by', opts.factor, v => { opts.factor = v; update(); }, { step: 'any', min: 0 });
+    const percent = numberField('New length as % of original', opts.percent, v => { opts.percent = v; update(); }, { step: 'any', min: 0 });
+    const change = numberField('Change in length (%, negative to compress)', opts.change, v => { opts.change = v; update(); }, { step: 'any' });
+    const duration = numberField(`New duration (s)${tm ? `, currently ${+(tm.end - tm.start).toPrecision(6)} s` : ''}`, opts.duration,
+      v => { opts.duration = v; update(); }, { step: 'any', min: 0 });
+    const recorded = numberField('Recorded / assumed rate (Hz)', opts.recordedRate, v => { opts.recordedRate = v; update(); }, { step: 'any', min: 0 });
+    const actual = numberField('Actual rate (Hz)', opts.actualRate, v => { opts.actualRate = v; update(); }, { step: 'any', min: 0 });
+    recorded.label.className = actual.label.className = 'half';
+    const anchor = selectField('Keep fixed (stretch about)', [
+      ['zero', 'Time 0'], ['start', 'First sample'], ['end', 'Last sample']
+    ], opts.anchor, v => { opts.anchor = v; update(); });
+    const note = document.createElement('p');
+    note.className = 'desc combine-note';
+
+    const update = () => {
+      if (!src) { note.textContent = ''; return; }
+      try {
+        const k = f.factorFor(src, opts);
+        const r = f.rangeOf(src);
+        let text = `Times \u00d7 ${+k.toPrecision(6)} (${k >= 1 ? '+' : '\u2212'}${+Math.abs((k - 1) * 100).toPrecision(4)}%).`;
+        if (r) {
+          const a = f.anchorFor(src, opts.anchor), s = x => +((a + (x - a) * k) / 1000).toFixed(3);
+          text += ` ${+(r[0] / 1000).toFixed(3)}\u2013${+(r[1] / 1000).toFixed(3)} s becomes ${s(r[0])}\u2013${s(r[1])} s`;
+          if (tm && tm.rate) text += `, ${+(tm.rate / k).toPrecision(4)} Hz`;
+          text += '.';
+        }
+        note.textContent = text;
+      } catch (e) {
+        note.textContent = e.message || String(e);
+      }
+    };
+    const sync = () => {
+      factor.label.hidden = opts.mode !== 'factor';
+      percent.label.hidden = opts.mode !== 'percent';
+      change.label.hidden = opts.mode !== 'change';
+      duration.label.hidden = opts.mode !== 'duration';
+      recorded.label.hidden = actual.label.hidden = opts.mode !== 'rate';
+      update();
+    };
+    box.append(mode.label, factor.label, percent.label, change.label, duration.label, recorded.label, actual.label, anchor.label, note);
+    sync();
   }
 
   // Average sample rate (Hz) and time range (s, as displayed) of a channel.
@@ -955,6 +1136,7 @@
       sync();
     });
     const self = document.createElement('label');
+    operation.label.className = 'inline prominent';
     self.className = 'check';
     const selfInput = document.createElement('input');
     selfInput.type = 'checkbox';
@@ -999,9 +1181,13 @@
       ['linear', 'Linear interpolation'], ['nearest', 'Nearest sample']
     ], opts.method, v => { opts.method = v; });
     const units = numberField('New units', opts.units, v => { opts.units = v; }, { type: 'text' });
+    const factor = numberField('Multiply result by (factor)', opts.factor, v => { opts.factor = v; }, { step: 'any', placeholder: '1' });
+    const offset = numberField('Then add (offset)', opts.offset, v => { opts.offset = v; }, { step: 'any', placeholder: '0' });
     const note = document.createElement('p');
     note.className = 'desc combine-note';
     method.label.className = units.label.className = 'half';
+    factor.label.className = offset.label.className = 'half';
+    factor.label.title = offset.label.title = 'Result = combined value \u00d7 factor + offset, e.g. to apply a constant such as an area';
 
     const sync = () => {
       const op = f.operations.find(o => o.id === opts.operation);
@@ -1029,7 +1215,7 @@
       }
       note.textContent = msgs.join(' ');
     };
-    box.append(operation.label, self, heading, list, missing.label, method.label, units.label, note);
+    box.append(operation.label, self, heading, list, missing.label, method.label, units.label, factor.label, offset.label, note);
     sync();
   }
 
@@ -1477,7 +1663,7 @@
     // Some browsers turn Shift+wheel into horizontal scrolling (deltaX).
     const delta = vertical ? (e.deltaY || e.deltaX) : e.deltaY;
     if (delta === 0) return;
-    // Original Fuse: wheel forward (up) stretches the time window (zooms out).
+    // Wheel up zooms in by default; turn the option off for the original Fuse behaviour (wheel up zooms out).
     const up = delta < 0;
     const zoomIn = state.wheelUpZoomsIn ? up : !up;
     if (vertical) zoomAllVertical(zoomIn ? 0.9 : 1.1);
