@@ -1,0 +1,48 @@
+Rocket Name,BlJay_SN2066
+Firmware,b80a102 08/13/2026 13:40:00
+Serial number,SN2066 BlJay_SN2066
+Max Altitude,1050.05 feet
+Max velocity,282.57 feet/sec
+Pad altitude ASL,435.31 feet
+Launch date,24-Oct-26
+Launch time,12:11:03.597
+Time to first burnout,1.1 sec
+Time to Apo channel fire,10.9 sec
+Time to gyro overload,11.1 sec
+Time to third channel fire,0.0 sec
+Time to main channel fire,0.0 sec
+Time to fourth channel fire,0.0 sec
+Launch rod angle,6.5 deg
+Tilt angle at burnout,14.0 deg
+Roll rate at burnout,-138.5 deg/sec
+Thrust tilt efficiency,97.55%
+Number of ascent rolls,-1.605
+Horiz. velocity at apogee,47.5 feet/sec
+Inertial navigation max alt,1081.6 feet
+Max motor burn acceleration,12.7 Gs
+Peak drag deceleration,2.7 Gs
+Apo channel max accel,38.7 Gs
+Main channel max accel,0.0 Gs
+3rd channel max accel,0.0 Gs
+4th channel max accel,0.0 Gs
+Max landing accel,290.9 Gs
+Drogue descent rate,0.0 feet/sec
+Main chute deploy altitude,0.0 feet
+Main chute descent rate,0.0 feet
+Landing Time,12:11:39.317
+Temperature on pad,76.9 F
+Max Temperature,76.9 F
+Min Temperature,76.19 F
+Battery voltage on pad,4.06 V
+Min Battery voltage,4.04 V
+Battery voltage at landing,4.1 V
+Build date,13-Aug-26
+Build time,13:40:00.000
+Flight number,4
+Direction of 1st motion,0.9999,0.0165,-0.0013
+Gravity direction on pad,0.9918,0.1219,0.0382
+Low-G accel pad offset,0.0016,0.0002,0.0001
+Hi-G accel pad offset,-1.26,-5.21,1.93
+Pad gyro rates (deg/sec),0.23,-0.26,-0.02
+Pad Hi-G accel,-0.27,-5.09,1.96
+Pad Low-G Accel,0.99,0.12,0.04

@@ -186,7 +186,8 @@ dialog.wide { width: 760px; }
 #dlg-add select { min-width: 0; max-width: 100%; }
 #dlg-add .desc { overflow-wrap: anywhere; }
 #dlg-options { width: 580px; }
-#dlg-clone { width: 560px; }
+#dlg-clone { width: min(1060px, 96vw); }
+#dlg-node { width: 560px; }
 dialog::backdrop { background: rgba(0,0,0,0.25); }
 dialog h2 { margin: 0 0 12px; font-size: 17px; }
 dialog h3 { margin: 10px 0 6px; font-size: 14px; }
@@ -244,6 +245,109 @@ dialog .desc { color: #555; margin: 0 0 10px; min-height: 2.6em; }
 #clone-channels .swatch { flex: none; width: 10px; height: 10px; margin-top: 4px; border-radius: 2px; }
 #clone-channels small { display: block; color: #777; }
 #clone-options .combine-note { min-height: 0; }
+.clone-mode { display: flex; gap: 18px; margin-bottom: 8px; padding: 6px 10px; background: #f2f6fc; border: 1px solid #b9cbe6; border-radius: 4px; }
+.clone-mode[hidden] { display: none; }
+.clone-mode label { margin: 0; }
+#dlg-node h2 { display: flex; align-items: center; gap: 8px; }
+.node-badge {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 24px; padding: 0 6px; box-sizing: border-box;
+  border-radius: 5px; color: #fff; font: bold 14px "Cambria Math", Cambria, serif;
+}
+#dlg-node .buttons .node-delete { order: -1; margin-right: auto; color: #b02a37; }
+#dlg-node .buttons .primary { order: 1; }
+
+/* ---------------- filter node graph (clone dialog) ---------------- */
+.ng-editor { display: flex; flex-direction: column; gap: 8px; }
+.ng-main { display: flex; gap: 8px; height: 400px; }
+.ng-palette {
+  width: 196px; flex: none; display: flex; flex-direction: column; min-height: 0;
+  border: 1px solid #ccd3dd; border-radius: 4px; background: #f7f8fa;
+}
+.ng-pal-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: #556; padding: 6px 8px 4px; border-bottom: 1px solid #e3e6ea; }
+.ng-pal-title small { display: block; text-transform: none; letter-spacing: 0; color: #889; font-size: 11px; }
+.ng-waves { flex: 1; min-height: 60px; overflow: auto; padding: 4px; }
+.ng-wave {
+  position: relative; display: flex; align-items: center; gap: 6px; padding: 4px 20px 4px 6px; border-radius: 3px;
+  font-size: 12px; cursor: grab; user-select: none; touch-action: none;
+}
+.ng-wave:hover { background: #e3ecf9; }
+.ng-wave .swatch { flex: none; width: 10px; height: 10px; border-radius: 2px; }
+.ng-wave .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ng-wave small { color: #888; }
+.ng-wave .ng-port.out { right: 4px; top: 50%; margin-top: -6px; }
+.ng-empty { color: #888; font-size: 12px; padding: 4px; }
+.ng-filters { display: flex; flex-direction: column; gap: 4px; padding: 6px; }
+.ng-fchip {
+  display: flex; align-items: center; gap: 6px; padding: 3px 6px; border: 1px solid #ccd3dd; border-left: 5px solid var(--c);
+  border-radius: 3px; background: #fff; font-size: 12px; cursor: pointer; user-select: none; touch-action: none;
+}
+.ng-fchip:hover, .ng-fchip:focus-visible { background: #eef3fb; outline: none; border-color: var(--c); }
+.ng-fchip .g { min-width: 30px; text-align: center; font: bold 13px "Cambria Math", Cambria, serif; color: var(--c); }
+.ng-canvas {
+  position: relative; flex: 1; min-width: 0; overflow: hidden; outline: none; cursor: grab; touch-action: none;
+  border: 1px solid #1c1f24; border-radius: 4px; background-color: #2b2f36;
+  background-image: radial-gradient(#424852 1px, transparent 1px); background-size: 16px 16px;
+}
+.ng-canvas:focus-visible { box-shadow: 0 0 0 2px #2f6fca; }
+.ng-canvas.panning { cursor: grabbing; }
+.ng-canvas.chip-over { box-shadow: inset 0 0 0 2px #ffd43b; }
+.ng-svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.ng-link { fill: none; stroke-width: 2.5; opacity: 0.9; }
+.ng-link.selected { stroke-width: 4.5; opacity: 1; filter: drop-shadow(0 0 3px #ffd43b); }
+.ng-link-hit { fill: none; stroke: transparent; stroke-width: 12; pointer-events: stroke; cursor: pointer; }
+.ng-temp { fill: none; stroke: #ffd43b; stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; }
+.ng-world { position: absolute; left: 0; top: 0; }
+.ng-node {
+  position: absolute; width: 172px; box-sizing: border-box; border: 1px solid #15171b; border-radius: 6px;
+  background: #3a3f47; color: #e9ecef; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.45); cursor: pointer; user-select: none;
+}
+.ng-node.selected { outline: 2px solid #ffd43b; outline-offset: 1px; }
+.ng-node.has-error { border-color: #ff6b6b; box-shadow: 0 0 0 1px #ff6b6b, 0 2px 8px rgba(0,0,0,0.45); }
+.ng-node.upstream-error .ng-spark { opacity: 0.35; }
+.ng-head {
+  display: flex; align-items: center; gap: 5px; height: 24px; padding: 0 3px 0 6px; border-radius: 5px 5px 0 0;
+  background: var(--c); color: #fff; font-weight: 600;
+}
+.ng-glyph { min-width: 22px; text-align: center; font: bold 13px "Cambria Math", Cambria, serif; }
+.ng-swatch { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.7); }
+.ng-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ng-stage { flex: none; font-size: 10px; padding: 0 6px; border-radius: 8px; background: rgba(0,0,0,0.3); }
+.ng-node-del {
+  flex: none; padding: 0 4px; border: 0; background: transparent; color: #fff; opacity: 0.65; font-size: 15px; line-height: 1; cursor: pointer;
+}
+.ng-node-del:hover { opacity: 1; }
+.ng-sum { height: 16px; padding: 3px 8px 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #dee2e6; }
+.ng-src-select { display: block; width: calc(100% - 18px); margin: 4px 8px 0 10px; padding: 1px 2px; font-size: 12px; }
+.ng-spark { display: block; width: 154px; height: 34px; margin: 5px auto 7px; border-radius: 3px; }
+.ng-err { padding: 0 8px 6px 10px; color: #ffa8a8; font-size: 11px; }
+.ng-err:empty { display: none; }
+.ng-port {
+  position: absolute; width: 12px; height: 12px; box-sizing: border-box; border: 2px solid #15171b; border-radius: 50%;
+  background: #868e96; cursor: crosshair; touch-action: none;
+}
+.ng-node .ng-port.in { left: -7px; }
+.ng-node .ng-port.out { right: -7px; }
+.ng-port.connected { background: #f1f3f5; }
+.ng-port.ng-target { background: #ffd43b; transform: scale(1.45); }
+.ng-port-label { position: absolute; left: 7px; font-size: 11px; color: #adb5bd; pointer-events: none; }
+.ng-tools { position: absolute; top: 6px; right: 6px; display: flex; gap: 4px; }
+.ng-tools button { padding: 2px 8px; font-size: 11px; }
+.ng-help { position: absolute; left: 8px; bottom: 6px; color: #9aa3ad; font-size: 11px; pointer-events: none; }
+.ng-toast {
+  position: absolute; top: 8px; left: 50%; transform: translateX(-50%); padding: 3px 10px; border-radius: 3px;
+  background: #c92a2a; color: #fff; font-size: 12px;
+}
+.ng-toast[hidden] { display: none; }
+.ng-chain { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 22px; font-size: 12px; }
+.ng-chain .lbl { margin-right: 4px; color: #556; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+.ng-chain-empty { color: #b02a37; }
+.ng-chip {
+  display: inline-flex; align-items: center; gap: 5px; max-width: 300px; padding: 1px 9px 1px 2px; border-radius: 11px;
+  background: var(--c); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ng-chip b { min-width: 14px; padding: 0 5px; border-radius: 9px; background: rgba(255,255,255,0.22); text-align: center; font: bold 12px "Cambria Math", Cambria, serif; }
+.ng-chip span { overflow: hidden; text-overflow: ellipsis; }
+.ng-arrow { color: #889; }
 dialog .hint { color: #2f6f2f; margin: 0 0 10px; font-size: 12px; min-height: 1em; }
 dialog .buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 #opt-preset-dark { margin-right: auto; }
@@ -256,6 +360,17 @@ table.keys td:first-child { white-space: nowrap; font-weight: 600; color: #333; 
 .about-icon { width: 48px; height: 48px; flex: none; }
 .about p { margin: 0 0 8px; }
 .about .desc { min-height: 0; }
+
+.versions { max-height: 60vh; overflow-y: auto; padding-right: 4px; }
+.versions .version { border-top: 1px solid #ddd; padding: 8px 0; }
+.versions .version:first-child { border-top: none; }
+.versions header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.versions h3 { margin: 0 0 4px; }
+.versions h3 a { color: inherit; }
+.versions h3 a:hover { color: #1a5fb4; }
+.versions .current { font-weight: normal; color: #2f6f2f; font-size: 12px; }
+.versions ul { margin: 0; padding-left: 20px; color: #444; }
+.versions li { margin: 2px 0; }
 
 /* ---------------- spectrum dialog ---------------- */
 #dlg-spectrum { width: 960px; }
@@ -275,6 +390,79 @@ dialog .error { color: #b00; margin: 6px 0 0; min-height: 0; }
 dialog .error:empty { display: none; }
 #dlg-spectrum .desc { min-height: 0; margin: 6px 0 0; }
 #dlg-spectrum .buttons { align-items: center; }
+
+/* ---------------- signal generator dialog ---------------- */
+#dlg-siggen { width: 1240px; max-width: 97vw; height: 94vh; max-height: 94vh; padding: 12px 16px; }
+#dlg-siggen > form { display: flex; flex-direction: column; height: 100%; }
+#dlg-siggen h2 { margin: 0; }
+#dlg-siggen .buttons { margin-top: 8px; align-items: center; }
+#dlg-siggen .buttons .hint { margin: 0; color: #555; }
+.sg-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.sg-head label { margin: 0; }
+.sg-head select { max-width: 260px; }
+.sg-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 12px; }
+.sg-side, .sg-main { overflow-y: auto; min-height: 0; padding-right: 4px; }
+.sg-side fieldset, #sg-layer-editor .sg-layer-top, #sg-params, .sg-env-controls {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; align-items: end;
+}
+#dlg-siggen fieldset { margin: 0 0 8px; padding: 6px 10px 8px; }
+#dlg-siggen legend { font-weight: 600; padding: 0 4px; }
+#dlg-siggen legend small { font-weight: normal; color: #777; }
+#dlg-siggen label { margin-bottom: 6px; }
+#dlg-siggen input, #dlg-siggen select { min-width: 0; }
+#dlg-siggen .wide { grid-column: 1 / -1; }
+#dlg-siggen input[type=color] { width: 100%; height: 28px; }
+.sg-side fieldset.sg-sec-output { background: #eef4fc; border-color: #c3d6ef; }
+.sg-side fieldset.sg-sec-timing { background: #fdf6e9; border-color: #ecd6a8; }
+.sg-side fieldset.sg-sec-layers { background: #eef8f0; border-color: #c2e0c9; }
+.sg-side fieldset.sg-sec-post { background: #f6f0fb; border-color: #dccbea; }
+.sg-side fieldset legend { background: inherit; border-radius: 3px; }
+.sg-quick { grid-column: 1 / -1; display: flex; gap: 6px; margin-bottom: 4px; }
+.sg-quick button { flex: 1; }
+#dlg-siggen .desc { min-height: 0; margin: 2px 0 4px; font-size: 12px; }
+#sg-layers {
+  list-style: none; margin: 0 0 6px; padding: 0; max-height: 230px; min-height: 60px; overflow-y: auto;
+  border: 1px solid #ccc; border-radius: 3px; background: #fff; counter-reset: layer;
+}
+#sg-layers li { display: flex; align-items: center; gap: 6px; padding: 4px 6px; cursor: default; counter-increment: layer; border-bottom: 1px solid #f0f0f0; }
+#sg-layers li::before { content: counter(layer); color: #999; font-size: 11px; width: 14px; text-align: right; }
+#sg-layers li.empty::before { content: none; }
+#sg-layers li:hover { background: #eef4fc; }
+#sg-layers li.selected { background: #cfe0f8; }
+#sg-layers li.disabled .name { color: #999; text-decoration: line-through; }
+#sg-layers li.empty { color: #888; background: none; }
+#sg-layers .op { min-width: 22px; text-align: center; font-weight: 700; color: #2f6fca; font-size: 12px; }
+#sg-layers .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#sg-layers .env { color: #d9480f; font-weight: 700; }
+#sg-layers .win { color: #777; font-size: 11px; white-space: nowrap; }
+.sg-list-buttons { display: flex; align-items: center; gap: 4px; }
+#sg-canvas { display: block; width: 100%; height: 250px; border: 1px solid #ddd; cursor: grab; touch-action: none; }
+#sg-canvas:active { cursor: grabbing; }
+.sg-preview-bar { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+.sg-preview-bar label { margin: 0 !important; }
+#sg-readout { color: #333; font-size: 12px; font-variant-numeric: tabular-nums; }
+#sg-stats { font-variant-numeric: tabular-nums; }
+.sg-warn { color: #9a5b00; margin: 0 0 4px; font-size: 12px; }
+.sg-warn:empty { display: none; }
+#sg-layer-editor { background: #fafafa; }
+#sg-layer-editor .sg-layer-top { grid-template-columns: 2fr 1.4fr 1fr 1fr; }
+#sg-params { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#sg-params .expr { font-family: Consolas, ui-monospace, monospace; }
+.sg-num-row { display: flex; gap: 4px; }
+.sg-num-row input { flex: 1; }
+.sg-num-row button { padding: 0 6px; }
+#sg-envelope.off #sg-env-canvas { opacity: 0.6; }
+#sg-envelope legend label { margin: 0; font-weight: 600; }
+.sg-env-controls { grid-template-columns: 1.2fr 1fr 1.3fr 2.4fr; }
+.sg-adsr { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; }
+.sg-adsr span { font-size: 12px; color: #555; }
+.sg-adsr input { width: 0; flex: 1; }
+#sg-env-canvas { display: block; width: 100%; height: 150px; border: 1px solid #ddd; cursor: crosshair; touch-action: none; outline: none; }
+#sg-env-canvas:focus-visible { box-shadow: 0 0 0 2px #3d8bfd; }
+.sg-env-point { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.sg-env-point label { margin: 0 !important; }
+.sg-env-point input { width: 90px; }
+.sg-env-point .hint { margin: 0; color: #777; }
 
 /* ---------------- video overlay dialog ---------------- */
 #st-export { padding: 0 6px; font-size: 12px; border-color: #8fb1e0; background: #e8f0fb; }

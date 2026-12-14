@@ -82,6 +82,7 @@
         <li><a href="#measure">Measuring</a></li>
         <li><a href="#clone">Clone &amp; filters</a></li>
         <li><a href="#spectrum">Spectrum (FFT)</a></li>
+        <li><a href="#siggen">Signal generator</a></li>
         <li><a href="#files">Saving &amp; exporting</a></li>
         <li><a href="#options">Options</a></li>
         <li><a href="#keys">Keyboard &amp; mouse reference</a></li>
@@ -113,8 +114,8 @@
       <h2 id="screen">3. The Fuse window</h2>
       <table>
         <tr><th>Area</th><th>Purpose</th></tr>
-        <tr><td>Menu bar</td><td><span class="ui">File</span>, <span class="ui">Edit</span>, <span class="ui">View</span>, <span class="ui">Scale</span> and <span class="ui">Help</span> menus. Options that can be on together (Cross Cursor, Measure Bars, Slope) show a tick when turned on.</td></tr>
-        <tr><td>Toolbar</td><td>The File, Edit, View, Scale and Help menus.</td></tr>
+        <tr><td>Menu bar</td><td><span class="ui">File</span>, <span class="ui">Edit</span>, <span class="ui">View</span>, <span class="ui">Scale</span>, <span class="ui">Tools</span> and <span class="ui">Help</span> menus. Options that can be on together (Cross Cursor, Measure Bars, Slope) show a tick when turned on.</td></tr>
+        <tr><td>Toolbar</td><td>The File, Edit, View, Scale, Tools and Help menus.</td></tr>
         <tr><td>Data tools</td><td><span class="ui">+ Add Data</span> button and the <span class="ui">Mode</span> box that selects the current <a href="#modes">edit mode</a>, just above the Data panel.</td></tr>
         <tr><td>Data panel</td><td>The <a href="#tree">data tree</a>, with <span class="ui">FFT</span>, <span class="ui">Clone</span>, <span class="ui">&minus;</span> (delete) and <span class="ui">+</span> (add data) buttons. Drag the bar between the Data and Properties panels to resize them.</td></tr>
         <tr><td>Properties panel</td><td>The editable properties of the selected tree item.</td></tr>
@@ -139,6 +140,8 @@
         <tr><td>Stratologger CF</td><td>PerfectFlite Stratologger CF flight logs.</td></tr>
         <tr><td>Stratologger CF (<code>.pf2</code>)</td><td>PerfectFlite Stratologger CF <code>.pf2</code> exports: altitude, velocity, temperature and voltage. The flight summary at the top of the file (serial number, apogee, ground elevation, deployment settings and times, currents, comments, etc.) is shown as data set properties.</td></tr>                <tr><td>PerfectFlite Alt15K (<code>.pfa</code>)</td><td>PerfectFlite Alt15K altimeter downloads: altitude above ground in feet, sampled at 10 samples per second. The ground elevation, apogee and comments from the file header are shown as data set properties.</td></tr>
         <tr><td>Featherweight Raven (<code>.FIPa</code>)</td><td>Binary flight logs from a Featherweight Raven, saved by the Featherweight Interface Program. The reader gives three data sets. <em>Flight</em> is sampled at 20 per second: baro pressure and the baro altitude worked out from it, accelerometer and baro velocity, the apogee estimate, battery voltage, apogee/main/3rd/4th pyro voltages, current draw, temperature and the raw status flags. <em>Axial Accel</em> is sampled at 400 per second and <em>Lateral Accel</em> at 200 per second, both in g. The header (date, flight number, firmware, flight state) and the accelerometer calibration are shown as data set properties. The format is undocumented and was reverse engineered, so the scaling is approximate.</td></tr>
+        <tr><td>Featherweight Blue Jay CSV</td><td>Flight logs saved by the Blue Jay app (<code>BlJay_SN&hellip; LR_&hellip;.csv</code>), sampled at 50 per second, with time in seconds from liftoff. <em>Flight</em> has temperature, baro pressure and altitude (ASL and AGL), battery and apo/main pyro voltages, axial and lateral accel, inertial velocities (up, downrange, crossrange) and positions, and tilt, future tilt and roll angles. <em>Flight State</em> has the fire enable registers and the flight state flags (liftoff, apogee, burnout/coast, channels fired, etc.). <em>Apo/Main/3rd/4th Conditions</em> have each pyro channel's deployment condition flags; a channel that is never armed and never meets a condition is left out. <em>Events</em> marks the first time the liftoff, burnout, apogee, channel fired and tilt &gt; 90&deg; flags are set. These logged flags can lag the times in the summary file. The deployment settings <code>.xlsx</code> file is not read.</td></tr>
+        <tr><td>Featherweight Blue Jay summary</td><td>The flight summary CSV saved with each Blue Jay log (<code>BlJay_SN&hellip;_summary_&hellip;.csv</code>). Every line (max altitude and velocity, firmware, pad and battery data, etc.) is shown as a collection property. The liftoff, burnout, channel fire, gyro overload and landing times are shown as <em>Events</em> on the same time base as the flight log.</td></tr>
         <tr><td>HiPerDaq (<code>.hpd</code>)</td><td>Stream logs from a Prime Digital Products HiPerDaq. Only the channels selected for streaming are read, using the configuration stored in the file. <em>High Speed</em> has the analog channels, converted as (raw &divide; gain &minus; offset) &divide; counts per unit and then by the channel's user calibration (units per volt and zero offset) when it is enabled, which gives the same values as the HiPerDaq CSV export, plus any high speed digital channels. <em>Expansion Analog</em>, <em>Expansion Digital</em> and <em>Thermocouples</em> (&deg;C) hold the expansion data. The <em>(raw)</em> data sets have the unconverted ADC counts. The experiment title, description, run number and sample rates are shown as collection properties, together with packet counts and any CRC errors, skipped bytes or repaired timestamps.</td></tr>
         <tr><td>HiPerDaq CSV</td><td>CSV files exported by the HiPerDaq charting page (<code># HiPerDaq CSV Export</code>): a <code>time_ms</code> column followed by calibrated channels named as <code>name (units)</code>. The experiment title, description, run number and export time are shown as collection properties.</td></tr>
         <tr><td>WAV audio</td><td><code>.wav</code> audio files; each audio channel becomes a data channel.</td></tr>
@@ -226,20 +229,52 @@
 
       <h2 id="clone">10. Clone &amp; filters</h2>
       <p>
-        Select a channel and click <span class="ui">Clone</span> to make a copy of it. Give it a name and colour, and optionally
-        tick <span class="ui">Apply filter</span> to process the data:
+        Select a channel and click <span class="ui">Clone</span> to make a copy of it. Give it a name and colour, then build a chain of
+        filters in the <b>node graph</b>, much like the colour-grading nodes in DaVinci Resolve:
       </p>
+      <ul>
+        <li>The graph starts with the selected channel as a <b>waveform</b> node connected to the <b>Output</b> node (the new channel).
+          With no filters in between, the result is a plain copy.</li>
+        <li>Click a filter under <span class="ui">Add filter node</span> (or drag it onto the graph or onto a connection) to add it.
+          It is inserted after the selected node, or before the Output, and its settings dialog opens. Cancelling that dialog removes the new node.</li>
+        <li><b>Click a node</b> to open its filter dialog (described below) and change its settings, or even its filter type.
+          <span class="ui">Delete node</span> in that dialog, the node's <span class="ui">&times;</span> button or the <kbd>Delete</kbd> key removes it,
+          and the nodes either side are joined up again.</li>
+        <li>Drag from a node's <b>&#9679; output</b> on its right to another node's input on its left to connect them. Drag a connection
+          off an input to move it or (dropped on empty space) to disconnect it. Click a connection and press <kbd>Delete</kbd> to remove it.
+          Connections that would make a loop are refused.</li>
+        <li>The <span class="ui">Waveforms</span> list on the left has every loaded channel. Drag one onto a node input to connect it,
+          for example as an extra input to <b>Combine Channels</b>, which always has a spare <span class="ui">+</span> input. Combine's
+          extra inputs can also be the output of other filter nodes, e.g. the difference between a channel and its moving average.</li>
+        <li>Drag nodes to move them, drag the background to pan, and scroll the wheel to zoom. <span class="ui">Fit</span> shows every node and
+          <span class="ui">Arrange</span> lays them out from left to right by stage.</li>
+      </ul>
+      <p>
+        Each filter has its own colour and symbol, and each node shows a short summary of its settings (for example
+        <i>9 samples</i>, <i>&times;0.3048 &rarr; m</i> or <i>window 5 &rarr; m/s</i>), its stage number, and a small preview of its result
+        drawn on a common time axis, so a time stretch is visible too. Nodes with a problem are outlined in red with the reason.
+        Below the graph, the <span class="ui">Chain</span> strip lists the stages from the waveform to the output in order.
+        The new channel's <code>filter</code> property records every stage, separated by &rarr;.
+      </p>
+      <p>
+        The node graph is saved with the channel it made in the <code>.fus</code> file. Select that channel and click
+        <span class="ui">Clone</span> again to reopen its graph: choose <span class="ui">Update &hellip; in place</span> to recalculate
+        the channel from its (possibly edited) graph, keeping its place in the tree, or <span class="ui">Create a new channel</span> to make
+        another channel from it. When updating in place, the channel keeps its scale and zero offset unless its units change. If a waveform used by a saved graph
+        has been deleted, its node shows it as missing; choose another channel in the node's list.
+      </p>
+      <p>The filters are:</p>
       <table>
         <tr><th>Filter</th><th>Description</th></tr>
         <tr><td>Moving Window Average</td><td>Smooths the data with a moving average.</td></tr>
         <tr><td>Unit Conversion</td><td>Converts units, grouped by type (length, mass, force, speed, acceleration, pressure, temperature, impulse, time, other). For any other linear conversion, choose <span class="ui">Other &rarr; Custom</span> and enter your own factor and offset (new value = value &times; factor + offset) and units.</td></tr>
         <tr><td>Derivative (d/dt)</td><td>Rate of change per second, using the least-squares slope over an odd window of samples. A 3-sample window is a central difference; wider windows reduce noise. For example altitude &rarr; velocity &rarr; acceleration.</td></tr>
         <tr><td>Integral (&int;dt)</td><td>Cumulative trapezoidal integral. You can first subtract a baseline (the mean of the first N seconds, or a fixed value) to remove sensor bias, and set an initial value. For example acceleration &rarr; velocity, or thrust &rarr; impulse. The total is recorded in the new channel's <code>filter</code> property.</td></tr>
-        <tr><td>Combine Channels</td><td>Combines the channel with other channels you tick: average, add, subtract (this &minus; others), multiply, divide (this &divide; others), minimum, maximum, or magnitude &radic;(&Sigma;x&sup2;) (for example the total acceleration from a 3-axis sensor). Channels can come from any data set, even with different sample rates, durations or time shifts. The result can then be multiplied by a factor and have an offset added, to include a constant in the calculation.</td></tr>
+        <tr><td>Combine Channels</td><td>Combines the channel with other channels you tick in its dialog or connect to the node's <span class="ui">+</span> inputs: average, add, subtract (this &minus; others), multiply, divide (this &divide; others), minimum, maximum, or magnitude &radic;(&Sigma;x&sup2;) (for example the total acceleration from a 3-axis sensor). Channels can come from any data set, even with different sample rates, durations or time shifts. The result can then be multiplied by a factor and have an offset added, to include a constant in the calculation.</td></tr>
         <tr><td>Time Stretch</td><td>Multiplies the sample times by a factor, stretching (&gt; 1) or compressing (&lt; 1) the data in time, for example to correct a logger whose clock ran fast or slow. Enter the stretch as a factor (1.25), a percentage of the original length (125%), a percentage change (+25%), a new duration in seconds, or a sample rate correction (recorded rate &rarr; actual rate, factor = recorded &divide; actual). Choose whether time 0, the first sample or the last sample stays fixed. The values are unchanged; the result is put in a new data set because it has its own sample times.</td></tr>
       </table>
       <p>
-        Below the filter's description, the <span class="ui">Applied to each sample</span> box shows the formula that will be applied,
+        Below the filter's description in a node's dialog, the <span class="ui">Applied to each sample</span> box shows the formula that will be applied,
         using your current settings (for example <code>y = x &times; 1.8 + 32</code>), where <i>x</i> is the original value and
         <i>y</i> the new one. It updates as you change the options.
       </p>
@@ -290,7 +325,65 @@
         <span class="ui">Export CSV</span> to download the spectrum. Irregularly sampled data and gaps are resampled onto a uniform grid first.
       </p>
 
-      <h2 id="files">12. Saving &amp; exporting</h2>
+      <h2 id="siggen">12. Signal generator</h2>
+      <p>
+        Choose <span class="ui">Tools &rarr; Signal Generator&hellip;</span> or press <kbd>G</kbd>.
+        The generator builds a signal from a stack of <em>layers</em>, previews it live, and adds it as a new channel. Use it to make test
+        signals, to add realistic noise to real data, to model a sensor, or to compare a measurement with an ideal waveform.
+        The <span class="ui">Preset</span> list has ready-made examples, and <span class="ui">Save preset&hellip;</span> keeps your own settings in the browser.
+      </p>
+      <h3>Output channel and timing</h3>
+      <table>
+        <tr><th>Setting</th><th>Description</th></tr>
+        <tr><td>Name, units, colour</td><td>Used for the new channel.</td></tr>
+        <tr><td>Sample times: new timeline</td><td>Samples from the <span class="ui">start time</span> for the <span class="ui">duration</span> at the <span class="ui">sample rate</span> (up to 20 million samples). <span class="ui">Visible window</span> and <span class="ui">Measure bars</span> copy the start and duration from the plot. The channel is put in a <em>Signal Generator</em> collection.</td></tr>
+        <tr><td>Sample times: a loaded channel</td><td>Uses exactly the sample times (and time shift) of that channel, and adds the new channel to the same data set, so it lines up with the imported data sample for sample.</td></tr>
+      </table>
+      <h3>Layers</h3>
+      <p>
+        Layers are applied from top to bottom. Each one is combined with the result of the layers above it by its <span class="ui">Operation</span>:
+        add, subtract, multiply (modulate), divide, minimum, maximum or replace. Untick a layer to leave it out.
+        A layer can be limited to a <span class="ui">Start</span>&ndash;<span class="ui">End</span> time window; outside it, the layer has no effect.
+        Phases and delays are measured from the layer start. Drag the preview to pan, use the mouse wheel to zoom, and double-click to see the whole signal;
+        the selected layer is also drawn on its own in grey.
+      </p>
+      <table>
+        <tr><th>Group</th><th>Layer types</th></tr>
+        <tr><td>Periodic</td><td>Sine; square (duty cycle, optional band-limiting); triangle (symmetry, from falling sawtooth to triangle to rising sawtooth); sawtooth (rising or falling, optional band-limiting); trapezoid pulse train (width, rise and fall times, delay); full- or half-wave rectified sine; harmonic series (number of harmonics, odd/even/all, 1/n, 1/n&sup2; or equal amplitudes, alternating signs; harmonics above the Nyquist frequency are left out).</td></tr>
+        <tr><td>Sweep &amp; modulation</td><td>Frequency sweep / chirp (linear, logarithmic or quadratic; once, repeating or up and down; sine, square, triangle or sawtooth); AM (standard or suppressed carrier); FM (peak deviation); tone bursts (cycles on and off, number of bursts).</td></tr>
+        <tr><td>Transients</td><td>Step (linear, S-curve or exponential edge); ramp (linear, exponential, logarithmic or S-curve); single-sample impulse; Gaussian pulse, Ricker wavelet or Gaussian derivative; damped sine (ringing); exponential decay, rise or growth; sinc pulse.</td></tr>
+        <tr><td>Noise</td><td>White (Gaussian or uniform); pink, brown, blue or violet; band-limited (Butterworth low-pass, high-pass or band-pass, order 2&ndash;8); impulse noise / spikes; random telegraph; smooth random drift. Levels are RMS values. Noise is seeded, so the same seed always gives the same noise; click &#127922; for a new one.</td></tr>
+        <tr><td>Data &amp; custom</td><td>Constant; <span class="ui">Imported channel</span> (a loaded channel as displayed, resampled onto the signal&rsquo;s sample times, with a factor and offset, and 0, hold or gap outside its time range); <span class="ui">Formula</span> (see below).</td></tr>
+      </table>
+      <p>
+        The <span class="ui">Formula</span> layer accepts any expression of <code>t</code> (seconds since the layer start), <code>T</code> (signal time),
+        <code>x</code> (the result of the layers above), <code>n</code> (sample number), <code>fs</code> and <code>dt</code>, for example
+        <code>sin(2*pi*5*t) * exp(-t)</code> or <code>x &gt; 100 ? 100 : x</code>. It supports <code>+ &minus; * / % ^</code>, comparisons,
+        <code>&amp;&amp; || !</code>, <code>c ? a : b</code>, the usual maths functions, <code>step rect tri sinc square saw triangle clamp mod frac</code>,
+        and seeded <code>rand()</code> and <code>randn()</code>. Formulas are parsed by Fuse itself; no code is executed.
+      </p>
+      <h3>Envelopes</h3>
+      <p>
+        Every layer can have an amplitude envelope that multiplies it over time. Click in the envelope editor to add a point, drag points to move
+        them, and double-click a point (or select it and press <kbd>Del</kbd>) to remove it; the selected point&rsquo;s time and gain can also be typed in.
+        The shape between points can be linear, smooth (S-curve), exponential (RC-like) or stepped. <span class="ui">Load shape</span> offers fades,
+        triangle, exponential decay and attack, pluck, Gaussian bell, half sine, gate and a motor thrust curve, and <span class="ui">ADSR</span> builds an
+        attack&ndash;decay&ndash;sustain&ndash;release envelope from times in seconds. By default the envelope stretches over the layer&rsquo;s time window;
+        set <span class="ui">Repeat every</span> to repeat it with that period instead, e.g. to shape each tone burst. A constant layer with an envelope draws any piecewise curve.
+      </p>
+      <h3>Output stage and results</h3>
+      <p>
+        The sum of the layers is optionally normalised to a peak value, then multiplied by the gain, offset, clipped and quantised (e.g. to model an ADC).
+        The statistics line shows the sample count, rate, minimum, maximum, mean, RMS, standard deviation, peak-to-peak and crest factor, and warnings appear
+        for clipping and for layers at or above the Nyquist frequency. <span class="ui">Export CSV</span> downloads the signal.
+      </p>
+      <p>
+        A generated channel keeps its settings (the <code>generator</code> property, saved in <code>.fus</code> files). Select it and open the generator again
+        to change it: <span class="ui">Update</span> regenerates it in place, keeping its scale and position, and <span class="ui">Create new channel</span> makes a copy.
+        Creating and updating can be undone.
+      </p>
+
+      <h2 id="files">13. Saving &amp; exporting</h2>
       <table>
         <tr><th>Command</th><th>Shortcut</th><th>Description</th></tr>
         <tr><td>File &rarr; New</td><td><kbd>Ctrl</kbd>+<kbd>N</kbd></td><td>Start a new, empty document.</td></tr>
@@ -359,7 +452,7 @@
       <p><code>ffmpeg -framerate 30 -i overlay_%06d.png -c:v prores_ks -profile:v 4444 -pix_fmt yuva444p10le overlay.mov</code></p>
       <p>The layout, frame size, frame rate, range and file name prefix are saved in the <code>.fus</code> file.</p>
 
-      <h2 id="options">13. Options</h2>
+      <h2 id="options">14. Options</h2>
       <p>Open with <span class="ui">View &rarr; Options&hellip;</span> or <kbd>O</kbd>.</p>
       <ul>
         <li><strong>Smooth plots</strong> &ndash; draws anti-aliased lines.</li>
@@ -373,7 +466,7 @@
         <li>Presets only fill in the fields above; click <span class="ui">OK</span> to apply them.</li>
       </ul>
 
-      <h2 id="keys">14. Keyboard &amp; mouse reference</h2>
+      <h2 id="keys">15. Keyboard &amp; mouse reference</h2>
       <table>
         <tr><th>Key / action</th><th>Command</th></tr>
         <tr><td><kbd>Ctrl</kbd>+<kbd>N</kbd> / <kbd>O</kbd> / <kbd>S</kbd></td><td>New / Open / Save</td></tr>
@@ -386,6 +479,7 @@
         <tr><td><kbd>Esc</kbd></td><td>Back to Normal mode; closes menus and dialogs</td></tr>
         <tr><td><kbd>X</kbd> / <kbd>M</kbd> / <kbd>L</kbd></td><td>Cross cursor / Measure bars / Slope</td></tr>
         <tr><td><kbd>P</kbd></td><td>Spectrum (FFT) of the selected channel</td></tr>
+        <tr><td><kbd>G</kbd></td><td>Signal generator</td></tr>
         <tr><td><kbd>V</kbd></td><td>Export video overlay</td></tr>
         <tr><td><kbd>F</kbd></td><td>Fit time</td></tr>
         <tr><td><kbd>Shift</kbd>+<kbd>S</kbd> / <kbd>Shift</kbd>+<kbd>M</kbd></td><td>Store scale / Match scale</td></tr>
@@ -402,7 +496,7 @@
       </table>
       <p>Menus can also be used from the keyboard: arrow keys move between items, <kbd>Home</kbd>/<kbd>End</kbd> jump to the first/last item, and <kbd>Esc</kbd> closes the menu.</p>
 
-      <h2 id="tips">15. Tips &amp; troubleshooting</h2>
+      <h2 id="tips">16. Tips &amp; troubleshooting</h2>
       <ul>
         <li><strong>Single-key shortcuts don't work</strong> &ndash; they are ignored while typing in a text box. Click the plot to give it focus.</li>
         <li><strong>Right-drag does nothing</strong> &ndash; select an item in the data tree and choose a mode other than Normal.</li>

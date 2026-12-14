@@ -132,7 +132,7 @@
   const MERGE_MS = 1000;
   const undoHistory = { undo: [], redo: [] };
   const CHANNEL_FIELDS = ['type', 'data', 'strings', 'minValue', 'maxValue', 'labelStr', 'units', 'vertScale',
-    'timeShift', 'zero', 'axisOffset', 'visible', 'conversion', 'decimal', 'showScale'];
+    'timeShift', 'zero', 'axisOffset', 'visible', 'conversion', 'decimal', 'showScale', 'nodeGraph'];
 
   function snapshot() {
     return {
@@ -506,10 +506,12 @@
     help: () => $('dlg-help').showModal(),
     // Named target reuses one guide tab; no 'noopener' so the guide can return focus to this tab.
     guide: () => { const w = window.open('help.html', 'fuse-help'); if (w) w.focus(); },
+    versions: () => $('dlg-versions').showModal(),
     about: () => $('dlg-about').showModal(),
     clone: openCloneDialog,
     spectrum: openSpectrum,
     videoOverlay: () => F.videoOverlay.open(),
+    signalGenerator: () => F.siggen.open(),
     delete: deleteSelection,
     undo,
     redo
@@ -530,6 +532,30 @@
       }
       return {
         all: lo <= hi ? [lo, hi] : [0, 0],
+        view: [vp.timeOffset, vp.timeOffset + vp.timeWindow],
+        bars: m.showBars && m.startTime !== m.endTime ? [m.startTime, m.endTime] : null
+      };
+    }
+  });
+
+  F.siggen.init({
+    manager: () => state.manager,
+    selectedChannel: () => state.selectedChannel,
+    viewportHeight: viewportHeightForScaling,
+    checkpoint,
+    commit(ch) {
+      buildTree();
+      select(ch);
+      markDirty();
+      // Bring the new signal into view when it is the only data or lies outside the visible window.
+      const t = ch.parent.sampleTimes, vp = state.vp;
+      const a = t[0] + ch.timeShift, b = ch.parent.getMaxTime() + ch.timeShift;
+      if (state.manager.channels().length === 1 || b < vp.timeOffset || a > vp.timeOffset + vp.timeWindow) fitTime(null);
+      requestRender();
+    },
+    ranges() {
+      const m = state.measure, vp = state.vp;
+      return {
         view: [vp.timeOffset, vp.timeOffset + vp.timeWindow],
         bars: m.showBars && m.startTime !== m.endTime ? [m.startTime, m.endTime] : null
       };
@@ -725,12 +751,17 @@
     if (errors.length) alert('Error loading data:\n\n' + errors.join('\n\n'));
   }
 
-  // ------------------------------------------------------------------ clone + filters (CCloneDlg)
+  // ------------------------------------------------------------------ clone + filter node graph (CCloneDlg)
   const cloneDlg = $('dlg-clone');
+  const nodeDlg = $('dlg-node');
   const cloneFilter = $('clone-filter');
   const cloneColour = $('clone-colour');
   const cloneSwatches = $('clone-swatches');
-  const filterOptions = {};
+  // Working options of each filter type while a node's dialog is open (switching type keeps each type's settings).
+  let filterOptions = {};
+  // What the node's filter is applied to: src is the node's input (the result of the nodes before it),
+  // srcKey identifies the node, exclude lists channels that cannot be combined with, fixed are other non-waveform inputs.
+  let filterCtx = { src: null, srcKey: '', exclude: new Set(), fixed: [] };
   for (const f of F.filters) {
     const o = document.createElement('option');
     o.value = f.id;
@@ -738,7 +769,6 @@
     cloneFilter.appendChild(o);
     filterOptions[f.id] = f.defaults();
   }
-  $('clone-apply').addEventListener('change', () => { $('clone-filter-set').disabled = !$('clone-apply').checked; });
   cloneFilter.addEventListener('change', renderFilterOptions);
   // Option handlers run on the inputs themselves, so by the time the event bubbles here the options are up to date.
   $('clone-options').addEventListener('input', updateCloneFormula);
@@ -808,7 +838,7 @@
       case 'FilterCombine': {
         const op = f.operations.find(o => o.id === opts.operation);
         const all = state.manager.channels();
-        const others = opts.channelIds.map(id => all.find(c => c.id === id)).filter(Boolean);
+        const others = [...filterCtx.fixed, ...opts.channelIds.map(id => all.find(c => c.id === id)).filter(Boolean)];
         const inputs = op.ordered || opts.includeSelf ? [src, ...others].filter(Boolean) : others;
         if (!others.length) {
           return { lines: ['y = (select channels to combine with)'], legend: srcLegend };
@@ -858,7 +888,7 @@
     const main = $('clone-formula-main');
     main.textContent = '';
     if (!f) return;
-    const { lines, legend } = filterFormula(f, filterOptions[f.id], state.selectedChannel);
+    const { lines, legend } = filterFormula(f, filterOptions[f.id], filterCtx.src);
     for (const text of lines) {
       const div = document.createElement('div');
       div.textContent = text;
@@ -935,6 +965,7 @@
       button.addEventListener('click', () => {
         cloneColour.value = hex;
         updateCloneSwatchSelection();
+        syncCloneOutput();
       });
       cloneSwatches.appendChild(button);
     }
@@ -973,7 +1004,7 @@
     $('clone-desc').textContent = f.description;
     const box = $('clone-options');
     box.textContent = '';
-    const srcUnits = state.selectedChannel ? state.selectedChannel.units : '';
+    const srcUnits = filterCtx.src ? filterCtx.src.units : '';
     if (f.id === 'FilterAverage') {
       box.appendChild(numberField('Window size (samples)', opts.windowSize, v => { opts.windowSize = parseInt(v, 10); }, { min: 2, step: 1 }).label);
     } else if (f.id === 'FilterDerivative') {
@@ -1049,10 +1080,11 @@
   }
 
   function renderTimeStretchOptions(f, opts, box) {
-    const src = state.selectedChannel;
+    const src = filterCtx.src;
     const tm = src && channelTiming(src);
-    if (tm && opts.sourceId !== src.id) {
-      opts.sourceId = src.id;
+    // Fill in the current duration and rate once per node, not each time its dialog is opened.
+    if (tm && opts.sourceId !== filterCtx.srcKey) {
+      opts.sourceId = filterCtx.srcKey;
       opts.duration = +(tm.end - tm.start).toPrecision(6);
       opts.recordedRate = tm.rate ? +tm.rate.toPrecision(6) : '';
     }
@@ -1115,12 +1147,12 @@
   }
 
   function renderCombineOptions(f, opts, box) {
-    const src = state.selectedChannel;
+    const src = filterCtx.src;
     const candidates = [];
     for (const col of state.manager.collections) {
       for (const ds of col.datasets) {
         for (const c of ds.channelList) {
-          if (c === src || c.isString) continue;
+          if (c === src || c.isString || filterCtx.exclude.has(c)) continue;
           candidates.push({ ch: c, path: [col.label, ds.label].filter(Boolean).join(' \u203a ') });
         }
       }
@@ -1146,7 +1178,9 @@
 
     const heading = document.createElement('div');
     heading.className = 'combine-heading';
-    heading.textContent = 'Combine with';
+    heading.textContent = filterCtx.fixed.length
+      ? `Combine with (also ${filterCtx.fixed.length} input${filterCtx.fixed.length > 1 ? 's' : ''} connected from other nodes)`
+      : 'Combine with';
     const list = document.createElement('div');
     list.id = 'clone-channels';
     if (!candidates.length) list.textContent = 'There are no other numeric channels loaded.';
@@ -1192,8 +1226,8 @@
     const sync = () => {
       const op = f.operations.find(o => o.id === opts.operation);
       self.hidden = !!op.ordered;
-      const chosen = candidates.filter(c => ids.has(c.ch.id)).map(c => c.ch);
-      const inputs = op.ordered || opts.includeSelf ? [src, ...chosen] : chosen;
+      const chosen = [...filterCtx.fixed, ...candidates.filter(c => ids.has(c.ch.id)).map(c => c.ch)];
+      const inputs = (op.ordered || opts.includeSelf) && src ? [src, ...chosen] : chosen;
       units.input.placeholder = f.combineUnits(op.id, inputs.map(c => c.units)) || '(none)';
       const msgs = [];
       if (src) msgs.push(`The result uses the sample times of ${src.labelStr} (${describeTiming(src)}); other channels are resampled onto them.`);
@@ -1219,50 +1253,208 @@
     sync();
   }
 
+  // ------------------------------------------------------------------ node graph editor in the clone dialog
+  const graphEnv = () => {
+    const live = new Set(state.manager.channels());
+    return { viewportHeight: viewportHeightForScaling(), isLive: ch => live.has(ch) };
+  };
+  const graphEditor = new F.nodeGraph.NodeEditor($('clone-graph'), { onOpen: openNodeDialog, env: graphEnv });
+  // Channel whose saved node graph was loaded into the dialog, or null for a fresh graph.
+  let cloneTarget = null;
+  const cloneMode = () => cloneTarget && cloneDlg.querySelector('input[name="clone-mode"]:checked').value === 'update' ? 'update' : 'new';
+
+  // Every channel that can be dragged into the graph as a waveform; a channel cannot feed its own update.
+  function paletteChannels() {
+    const out = [];
+    const skip = cloneMode() === 'update' ? cloneTarget : null;
+    for (const col of state.manager.collections) {
+      for (const ds of col.datasets) {
+        for (const ch of ds.channelList) {
+          if (ch !== skip) out.push({ ch, path: [col.label, ds.label].filter(Boolean).join(' \u203a ') });
+        }
+      }
+    }
+    return out;
+  }
+  function syncCloneOutput() { graphEditor.setOutput($('clone-name').value.trim(), cloneColour.value); }
+  $('clone-name').addEventListener('input', syncCloneOutput);
+  cloneColour.addEventListener('input', syncCloneOutput);
+
+  function applyCloneMode() {
+    const ch = state.selectedChannel;
+    const update = cloneMode() === 'update';
+    $('clone-title').textContent = update ? 'Edit Filter Nodes' : 'Clone Channel';
+    $('clone-name-label').textContent = update ? 'Name' : 'New name';
+    if (update) {
+      $('clone-name').value = ch.labelStr;
+      cloneColour.value = colour.colourToHex(ch.color);
+    } else {
+      $('clone-name').value = `${ch.labelStr}_copy`;
+      if (cloneSwatches.firstElementChild) cloneColour.value = cloneSwatches.firstElementChild.dataset.colour;
+    }
+    updateCloneSwatchSelection();
+    syncCloneOutput();
+  }
+  for (const radio of cloneDlg.querySelectorAll('input[name="clone-mode"]')) {
+    radio.addEventListener('change', () => {
+      applyCloneMode();
+      graphEditor.channels = paletteChannels();
+      graphEditor.renderPalette();
+      graphEditor.changed();
+    });
+  }
+
   function openCloneDialog() {
     const ch = state.selectedChannel;
     if (!ch) return;
-    $('clone-name').value = `${ch.labelStr}_copy`;
+    cloneTarget = ch.nodeGraph ? ch : null;
+    $('clone-mode').hidden = !cloneTarget;
+    if (cloneTarget) {
+      $('clone-mode-update').textContent = `Update \u201c${ch.labelStr}\u201d in place`;
+      cloneDlg.querySelector('input[name="clone-mode"][value="update"]').checked = true;
+    }
     $('clone-colour').value = '#000080';
     renderCloneSwatches();
-    if (cloneSwatches.firstElementChild) cloneColour.value = cloneSwatches.firstElementChild.dataset.colour;
-    updateCloneSwatchSelection();
-    $('clone-apply').checked = false;
-    $('clone-filter-set').disabled = true;
-    renderFilterOptions();
+    applyCloneMode();
+    graphEditor.load(cloneTarget ? ch.nodeGraph.clone() : F.nodeGraph.defaultGraph(ch), paletteChannels());
     cloneDlg.returnValue = '';
     cloneDlg.showModal();
+    graphEditor.fit();
   }
 
-  cloneDlg.addEventListener('close', () => {
-    if (cloneDlg.returnValue !== 'ok') return;
+  // The result goes into the data set whose sample times it shares, or a new data set when it has its own.
+  function attachResult(result, col) {
+    const ds = result.parent;
+    if (ds.origin) {
+      ds.remove(result);
+      ds.origin.addChannel(result);
+    } else col.addDataSet(ds);
+    return result;
+  }
+
+  // Replaces the data of a channel made by a node graph, keeping its identity and, when the units are unchanged, its scale.
+  function updateChannelInPlace(target, result, col) {
+    const rds = result.parent, oldDs = target.parent;
+    let ds;
+    if (rds.origin) ds = rds.origin;
+    else if (oldDs.channelList.length === 1) {
+      oldDs.setSampleTimesMs(rds.sampleTimes);
+      ds = oldDs;
+    } else {
+      rds.remove(result);
+      (oldDs.parent || col).addDataSet(rds);
+      ds = rds;
+    }
+    if (ds !== oldDs) {
+      oldDs.remove(target);
+      ds.addChannel(target);
+      if (!oldDs.channelList.length && oldDs.parent) oldDs.parent.remove(oldDs);
+    }
+    const unitsChanged = (target.units || '') !== (result.units || '');
+    if (result.isString) target.setStringData(result.strings);
+    else target.setNumericData(result.data, result.type);
+    target.units = result.units;
+    target.conversion = result.conversion;
+    target.decimal = result.decimal;
+    target.timeShift = result.timeShift;
+    if (unitsChanged) { target.vertScale = result.vertScale; target.zero = result.zero; }
+    target.calculateMaxMin();
+    if (result.properties.exists('filter')) target.properties.setOrAdd('filter', result.properties.get('filter'), F.DataType.String);
+    return target;
+  }
+
+  // Evaluates the graph and creates or updates the channel; returns false (keeping the dialog open) on error.
+  function commitClone() {
     const src = state.selectedChannel;
-    if (!src) return;
-    checkpoint('Clone');
-    const ds = src.parent;
-    const ch = src.clone();
+    if (!src) return true;
+    const graph = graphEditor.graph;
+    const target = cloneMode() === 'update' ? cloneTarget : null;
+    if (target && graph.nodes.some(n => n.kind === 'source' && n.channel === target)) {
+      alert(`"${target.labelStr}" cannot be an input to its own node graph.`);
+      return false;
+    }
+    const { results, scratch } = F.nodeGraph.evaluate(graph, graphEnv());
+    const out = results.get(graph.output.id);
+    if (!out || out.error) {
+      const bad = graph.nodes.map(n => ({ n, r: results.get(n.id) })).find(x => x.r && x.r.error && !x.r.upstream);
+      const where = bad && bad.n.kind === 'filter' ? `${F.getFilter(bad.n.filter).name}: ` : '';
+      alert(`The channel was not ${target ? 'updated' : 'created'} because the node graph has an error.\n\n${where}${bad ? bad.r.error : out.error}`);
+      return false;
+    }
+    const result = F.nodeGraph.detachResult(out.channel, scratch);
+    const primary = graph.primarySource();
+    const col = (primary && primary.channel.parent && primary.channel.parent.parent) || src.parent.parent;
+    checkpoint(target ? 'Edit Filter Nodes' : 'Clone');
+    const ch = target ? updateChannelInPlace(target, result, col) : attachResult(result, col);
     ch.labelStr = $('clone-name').value.trim() || `${src.labelStr}_copy`;
     ch.color = colour.hexToColour(cloneColour.value);
-    ch.properties.set('label', ch.labelStr);
-    ch.properties.set('color', colour.colourToStr(ch.color));
-    ds.addChannel(ch);
-    if ($('clone-apply').checked) {
-      const f = F.getFilter(cloneFilter.value);
-      let opts = filterOptions[f.id];
-      if (f.id === 'FilterCombine') {
-        const all = state.manager.channels();
-        opts = { ...opts, selfLabel: src.labelStr, channels: opts.channelIds.map(id => all.find(c => c.id === id)).filter(Boolean) };
-      }
-      try {
-        f.apply(ch, opts, viewportHeightForScaling());
-      } catch (e) {
-        alert(`Filter "${f.name}" failed:\n${e.message || e}`);
-      }
-    }
+    if (out.steps.length) ch.properties.setOrAdd('filter', out.steps.join(' \u2192 '), F.DataType.String);
+    ch.nodeGraph = graph.hasFilters() ? graph.clone() : null;
     ch.updateProperties();
     buildTree();
     select(ch);
     markDirty();
+    requestRender();
+    return true;
+  }
+  cloneDlg.querySelector('form').addEventListener('submit', e => {
+    if (e.submitter && e.submitter.value === 'ok' && !commitClone()) e.preventDefault();
+  });
+
+  // ------------------------------------------------------------------ filter node dialog
+  let editingNode = null;
+  function openNodeDialog(node, isNew = false) {
+    const g = graphEditor.graph;
+    const ev = graphEditor.evaluateNow();
+    const inNode = g.inputNode(node, 0);
+    const inR = inNode && ev.results.get(inNode.id);
+    const extras = g.extraLinks(node).map(l => g.node(l.from));
+    filterCtx = {
+      src: (inR && inR.channel) || null,
+      srcKey: `node:${node.id}`,
+      exclude: new Set(cloneMode() === 'update' && cloneTarget ? [cloneTarget] : []),
+      fixed: extras.filter(n => n.kind !== 'source').map(n => ev.results.get(n.id)).filter(r => r && r.channel).map(r => r.channel)
+    };
+    filterOptions = {};
+    for (const f of F.filters) filterOptions[f.id] = f.defaults();
+    filterOptions[node.filter] = { ...filterOptions[node.filter], ...JSON.parse(JSON.stringify(node.options || {})) };
+    filterOptions.FilterCombine.channelIds = node.filter === 'FilterCombine'
+      ? extras.filter(n => n.kind === 'source' && n.channel).map(n => n.channel.id) : [];
+    editingNode = { node, isNew, stage: g.stages().get(node.id) || 1 };
+    cloneFilter.value = node.filter;
+    renderFilterOptions();
+    updateNodeBadge();
+    nodeDlg.returnValue = '';
+    nodeDlg.showModal();
+  }
+  function updateNodeBadge() {
+    if (!editingNode) return;
+    const id = cloneFilter.value;
+    const s = F.nodeGraph.styleOf({ kind: 'filter', filter: id, options: filterOptions[id] });
+    $('node-badge').textContent = s.glyph;
+    $('node-badge').style.background = s.colour;
+    $('node-title').textContent = `Filter Node \u00b7 Stage ${editingNode.stage}`;
+  }
+  cloneFilter.addEventListener('change', updateNodeBadge);
+  $('clone-options').addEventListener('change', updateNodeBadge);
+  nodeDlg.addEventListener('close', () => {
+    const editing = editingNode;
+    editingNode = null;
+    if (!editing) return;
+    const { node, isNew } = editing;
+    if (nodeDlg.returnValue === 'delete' || (isNew && nodeDlg.returnValue !== 'ok')) {
+      graphEditor.removeNode(node.id);
+      return;
+    }
+    if (nodeDlg.returnValue !== 'ok') return;
+    node.filter = cloneFilter.value;
+    const opts = JSON.parse(JSON.stringify(filterOptions[node.filter]));
+    const ids = opts.channelIds;
+    delete opts.channelIds;
+    node.options = opts;
+    graphEditor.graph.normalize(node);
+    if (node.filter === 'FilterCombine') graphEditor.syncCombineSources(node, ids || []);
+    graphEditor.changed();
   });
 
   // ------------------------------------------------------------------ options
@@ -1362,6 +1554,7 @@
     try {
       const json = JSON.parse(await file.text());
       state.manager.importJSON(json);
+      readNodeGraphs(json);
       clearHistory();
       F.videoOverlay.fromJSON(json.videooverlay);
       const v = json.viewport;
@@ -1393,7 +1586,39 @@
       timeoffset: vp.timeOffset, timewindow: vp.timeWindow, offsetx: 0, offsety: Math.round(vp.verticalPixelOffset)
     });
     json.videooverlay = F.videoOverlay.toJSON();
+    writeNodeGraphs(json);
     return JSON.stringify(json);
+  }
+
+  // Filter node graphs are saved with the channel they made, as "nodegraph". Their waveforms are referenced by
+  // [collection, data set, channel] position in the file.
+  function channelPaths() {
+    const paths = new Map();
+    state.manager.collections.forEach((col, ci) => col.datasets.forEach((ds, di) =>
+      ds.channelList.forEach((ch, ki) => paths.set(ch, [ci, di, ki]))));
+    return paths;
+  }
+  function writeNodeGraphs(json) {
+    const paths = channelPaths();
+    for (const [ch, [ci, di, ki]] of paths) {
+      if (ch.nodeGraph) json.collections[ci].datasets[di].channels[ki].nodegraph = F.nodeGraph.toJSON(ch.nodeGraph, c => paths.get(c) || null);
+    }
+  }
+  function readNodeGraphs(json) {
+    const cols = state.manager.collections;
+    const resolve = p => {
+      const ds = cols[p[0]] && cols[p[0]].datasets[p[1]];
+      return (ds && ds.channelList[p[2]]) || null;
+    };
+    for (const [ch, [ci, di, ki]] of channelPaths()) {
+      const cj = json.collections[ci].datasets[di].channels[ki];
+      if (!cj || !cj.nodegraph) continue;
+      try {
+        ch.nodeGraph = F.nodeGraph.fromJSON(cj.nodegraph, resolve);
+      } catch (e) {
+        ch.nodeGraph = null;
+      }
+    }
   }
 
   async function saveDocument(saveAs) {
@@ -1716,6 +1941,7 @@
             case 'l': commands.slope(); break;
             case 'p': openSpectrum(); break;
             case 'v': commands.videoOverlay(); break;
+            case 'g': commands.signalGenerator(); break;
             case 'n': setMode('normal'); break;
             case 's': setMode('scale'); break;
             case 'z': setMode('zero'); break;

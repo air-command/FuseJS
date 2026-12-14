@@ -57,10 +57,17 @@
         </div>
       </div>
       <div class="menu">
+        <button class="menu-button" role="menuitem" aria-haspopup="menu" aria-expanded="false">Tools</button>
+        <div class="menu-list" role="menu" aria-label="Tools">
+          <button role="menuitem" data-cmd="signalGenerator" title="Generate waveforms, noise and envelopes, optionally combined with loaded data">Signal Generator…<kbd>G</kbd></button>
+        </div>
+      </div>
+      <div class="menu">
         <button class="menu-button" role="menuitem" aria-haspopup="menu" aria-expanded="false">Help</button>
         <div class="menu-list" role="menu" aria-label="Help">
           <button role="menuitem" data-cmd="help" title="Help and keyboard shortcuts">Help &amp; Shortcuts<kbd>?</kbd></button>
                     <button role="menuitem" data-cmd="guide" title="Open the full user guide in a new tab">User Guide</button>
+          <button role="menuitem" data-cmd="versions" title="What changed in each version, with links to run earlier versions">Previous Versions…</button>
           <hr>
           <button role="menuitem" data-cmd="about" title="Program information, version number and copyright">About Fuse…</button>
         </div>
@@ -87,7 +94,7 @@
         <span>Data</span>
         <span class="spacer"></span>
         <button id="btn-fft" data-cmd="spectrum" title="Frequency spectrum (FFT) of the selected channel (P)" disabled>FFT</button>
-        <button id="btn-clone" data-cmd="clone" title="Clone the selected channel (optionally applying a filter)" disabled>Clone</button>
+        <button id="btn-clone" data-cmd="clone" title="Clone the selected channel through a chain of filter nodes" disabled>Clone</button>
         <button id="btn-delete" data-cmd="delete" title="Delete the selected item (Del)" disabled>&minus;</button>
         <button data-cmd="addData" title="Add data (+)">+</button>
       </div>
@@ -147,12 +154,16 @@
     </form>
   </dialog>
 
-  <!-- Clone dialog (CCloneDlg) -->
+  <!-- Clone dialog (CCloneDlg): name, colour and the filter node graph -->
   <dialog id="dlg-clone">
     <form method="dialog">
-      <h2>Clone Channel</h2>
+      <h2 id="clone-title">Clone Channel</h2>
+      <div id="clone-mode" class="clone-mode" role="radiogroup" aria-label="What to do with the result" hidden>
+        <label class="check"><input type="radio" name="clone-mode" value="update" checked> <span id="clone-mode-update">Update this channel in place</span></label>
+        <label class="check"><input type="radio" name="clone-mode" value="new"> Create a new channel</label>
+      </div>
       <div class="clone-name-row">
-        <label class="clone-name">New name <input type="text" id="clone-name" required></label>
+        <label class="clone-name"><span id="clone-name-label">New name</span> <input type="text" id="clone-name" required></label>
         <div class="field">
           <span>Colour</span>
           <div class="clone-colour-row">
@@ -161,20 +172,30 @@
           </div>
         </div>
       </div>
-      <label class="check"><input type="checkbox" id="clone-apply"> Apply filter</label>
-      <fieldset id="clone-filter-set" disabled>
-        <label class="inline prominent">Filter <select id="clone-filter"></select></label>
-        <p id="clone-desc" class="desc"></p>
-        <div id="clone-formula" class="formula" aria-live="polite">
-          <div class="formula-title">Applied to each sample</div>
-          <div id="clone-formula-main" class="formula-main"></div>
-          <div id="clone-formula-legend" class="formula-legend"></div>
-        </div>
-        <div id="clone-options"></div>
-      </fieldset>
+      <div id="clone-graph"></div>
       <div class="buttons">
         <button value="cancel" formnovalidate>Cancel</button>
         <button value="ok" class="primary">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Filter node dialog: settings of one node in the clone node graph -->
+  <dialog id="dlg-node">
+    <form method="dialog">
+      <h2><span id="node-badge" class="node-badge"></span> <span id="node-title">Filter Node</span></h2>
+      <label class="inline prominent">Filter <select id="clone-filter"></select></label>
+      <p id="clone-desc" class="desc"></p>
+      <div id="clone-formula" class="formula" aria-live="polite">
+        <div class="formula-title">Applied to each sample</div>
+        <div id="clone-formula-main" class="formula-main"></div>
+        <div id="clone-formula-legend" class="formula-legend"></div>
+      </div>
+      <div id="clone-options"></div>
+      <div class="buttons">
+        <button value="ok" class="primary">OK</button>
+        <button value="cancel" formnovalidate>Cancel</button>
+        <button value="delete" formnovalidate class="node-delete">Delete node</button>
       </div>
     </form>
   </dialog>
@@ -234,6 +255,120 @@
         <button type="button" id="spec-csv" title="Download the spectrum as a CSV file">Export CSV</button>
         <span class="spacer"></span>
         <button value="ok" class="primary">Close</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Signal generator dialog -->
+  <dialog id="dlg-siggen" aria-labelledby="sg-title">
+    <form method="dialog">
+      <div class="sg-head">
+        <h2 id="sg-title">Signal Generator</h2>
+        <span class="spacer"></span>
+        <label class="inline">Preset <select id="sg-preset" title="Load a ready-made signal or one of your saved presets"></select></label>
+        <button type="button" id="sg-preset-save" title="Save the current settings as a named preset">Save preset…</button>
+        <button type="button" id="sg-preset-delete" title="Delete the selected saved preset">Delete preset</button>
+      </div>
+      <div class="sg-body">
+        <div class="sg-side">
+          <fieldset class="sg-sec-output">
+            <legend>Output channel</legend>
+            <label class="wide">Name <input type="text" id="sg-name" spellcheck="false"></label>
+            <label>Units <input type="text" id="sg-units" spellcheck="false" placeholder="(none)"></label>
+            <label>Colour <input type="color" id="sg-colour"></label>
+          </fieldset>
+          <fieldset class="sg-sec-timing">
+            <legend>Timing</legend>
+            <label class="wide">Sample times <select id="sg-timebase" title="Generate on a new timeline, or on the sample times of a loaded channel so the signal can be combined with it point by point"></select></label>
+            <label>Sample rate (Hz) <input type="number" id="sg-rate" min="0" step="any"></label>
+            <label>Duration (s) <input type="number" id="sg-duration" min="0" step="any"></label>
+            <label>Start time (s) <input type="number" id="sg-start" step="any"></label>
+            <div class="sg-quick">
+              <button type="button" id="sg-use-view" title="Start and duration from the visible part of the plot">Visible window</button>
+              <button type="button" id="sg-use-bars" title="Start and duration from the measure bars">Measure bars</button>
+            </div>
+            <p id="sg-timing-info" class="desc wide"></p>
+          </fieldset>
+          <fieldset class="sg-sec-layers">
+            <legend>Layers <small>(applied top to bottom)</small></legend>
+            <ol id="sg-layers" class="wide" aria-label="Signal layers"></ol>
+            <label class="wide">New layer <select id="sg-add-type"></select></label>
+            <div class="sg-list-buttons wide">
+              <button type="button" id="sg-add" class="primary" title="Add a layer of the chosen type below the selected one">Add</button>
+              <button type="button" id="sg-dup" title="Duplicate the selected layer">Duplicate</button>
+              <button type="button" id="sg-up" title="Move the selected layer up">&uarr;</button>
+              <button type="button" id="sg-down" title="Move the selected layer down">&darr;</button>
+              <span class="spacer"></span>
+              <button type="button" id="sg-remove" title="Remove the selected layer">Remove</button>
+            </div>
+          </fieldset>
+          <fieldset class="sg-sec-post">
+            <legend>Output stage</legend>
+            <label title="Scale the sum of the layers so its largest magnitude equals this value (applied first)">Normalise peak to <input type="number" id="sg-normalize" step="any" placeholder="off"></label>
+            <label>Gain <input type="number" id="sg-gain" step="any" placeholder="1"></label>
+            <label>DC offset <input type="number" id="sg-offset" step="any" placeholder="0"></label>
+            <label title="Round to multiples of this step, e.g. to model an ADC">Quantise step <input type="number" id="sg-quantize" min="0" step="any" placeholder="off"></label>
+            <label>Clip below <input type="number" id="sg-clipmin" step="any" placeholder="off"></label>
+            <label>Clip above <input type="number" id="sg-clipmax" step="any" placeholder="off"></label>
+          </fieldset>
+        </div>
+        <div class="sg-main">
+          <div class="sg-preview">
+            <canvas id="sg-canvas" aria-label="Preview of the generated signal. Mouse wheel zooms, drag pans, double-click shows all"></canvas>
+            <div class="sg-preview-bar">
+              <span id="sg-readout"></span>
+              <span class="spacer"></span>
+              <label class="check" title="Also draw the selected layer on its own, in grey"><input type="checkbox" id="sg-show-layer" checked> Show selected layer</label>
+              <button type="button" id="sg-zoom-reset" title="Show the whole signal (or double-click the preview)">Show all</button>
+            </div>
+            <p id="sg-stats" class="desc"></p>
+            <p id="sg-error" class="error" role="alert"></p>
+            <p id="sg-warn" class="sg-warn"></p>
+          </div>
+          <fieldset id="sg-layer-editor">
+            <legend id="sg-layer-legend">Layer</legend>
+            <div class="sg-layer-top">
+              <label class="sg-type">Type <select id="sg-type"></select></label>
+              <label>Operation <select id="sg-op" title="How this layer is combined with the result of the layers above it"></select></label>
+              <label title="Layer start time in seconds. Leave blank to start with the signal. Phases and delays are measured from here">Start (s) <input type="number" id="sg-lstart" step="any" placeholder="signal start"></label>
+              <label title="Layer end time in seconds. Leave blank to run to the end of the signal">End (s) <input type="number" id="sg-lend" step="any" placeholder="signal end"></label>
+            </div>
+            <p id="sg-type-desc" class="desc"></p>
+            <div id="sg-params"></div>
+          </fieldset>
+          <fieldset id="sg-envelope">
+            <legend><label class="check"><input type="checkbox" id="sg-env-on"> Amplitude envelope</label></legend>
+            <div class="sg-env-controls">
+              <label>Shape <select id="sg-env-interp" title="How the envelope moves between its points"></select></label>
+              <label title="Repeat the envelope with this period (s). Leave blank to stretch it over the whole layer">Repeat every (s) <input type="number" id="sg-env-repeat" min="0" step="any" placeholder="no repeat"></label>
+              <label>Load shape <select id="sg-env-preset"></select></label>
+              <div class="sg-adsr" title="Attack, decay and release times in seconds, and the sustain level">
+                <span>ADSR</span>
+                <input type="number" id="sg-adsr-a" min="0" step="any" aria-label="Attack (s)" title="Attack (s)">
+                <input type="number" id="sg-adsr-d" min="0" step="any" aria-label="Decay (s)" title="Decay (s)">
+                <input type="number" id="sg-adsr-s" min="0" step="any" aria-label="Sustain level" title="Sustain level">
+                <input type="number" id="sg-adsr-r" min="0" step="any" aria-label="Release (s)" title="Release (s)">
+                <button type="button" id="sg-adsr-apply">Apply</button>
+              </div>
+            </div>
+            <canvas id="sg-env-canvas" tabindex="0" aria-label="Envelope editor. Click to add a point, drag to move, double-click or Delete to remove"></canvas>
+            <div class="sg-env-point">
+              <label class="inline">Point time (s) <input type="number" id="sg-pt-time" step="any"></label>
+              <label class="inline">Gain <input type="number" id="sg-pt-value" step="any"></label>
+              <button type="button" id="sg-pt-delete" title="Delete the selected point (Del)">Delete point</button>
+              <span class="spacer"></span>
+              <span class="hint">Click to add a point, drag to move, double-click to delete</span>
+            </div>
+          </fieldset>
+        </div>
+      </div>
+      <div class="buttons">
+        <button type="button" id="sg-csv" title="Download the generated signal as a CSV file">Export CSV</button>
+        <span id="sg-edit-note" class="hint"></span>
+        <span class="spacer"></span>
+        <button value="cancel" formnovalidate>Cancel</button>
+        <button type="button" id="sg-update" hidden title="Regenerate the selected channel with these settings">Update channel</button>
+        <button type="button" id="sg-create" class="primary" title="Add the generated signal as a new channel">Create channel</button>
       </div>
     </form>
   </dialog>
@@ -381,6 +516,7 @@
             <tr><td>N, S, Z, T, A</td><td>Normal, Scale, Zero, Time shift, Axis mode</td></tr>
             <tr><td>X / M / L</td><td>Cross cursor / Measure bars / Slope</td></tr>
             <tr><td>P</td><td>Spectrum (FFT) of the selected channel</td></tr>
+            <tr><td>G</td><td>Signal generator</td></tr>
             <tr><td>V</td><td>Export video overlay</td></tr>
             <tr><td>F</td><td>Fit time</td></tr>
             <tr><td>Shift+S / Shift+M</td><td>Store scale / Match scale</td></tr>
@@ -396,13 +532,65 @@
     </form>
   </dialog>
 
+  <!-- Previous versions dialog.
+       To add a version: copy an <article class="version"> block, newest first.
+       Links point into the release/ folder of the published site, e.g. release/2.0.2/index.html -->
+  <dialog id="dlg-versions" class="wide" aria-labelledby="versions-title">
+    <form method="dialog">
+      <h2 id="versions-title">Previous Versions</h2>
+      <p class="desc">Highlights of what changed in each version. Earlier versions can still be run from the links below.</p>
+      <div class="versions">
+        <article class="version">
+          <header>
+            <h3>Version 2.1.0 <span class="current">(current)</span></h3>
+          </header>
+          <ul>
+            <li>Added Signal generator (G)</li>
+            <li>Added node based filter editor</li>
+            <li>Added easy access to previous versions</li>
+            <li>Added support for Featherweight Blue Jay altimeters</li>
+          </ul>
+        </article>
+        <article class="version">
+          <header>
+            <h3><a href="releases/v2_0_3/index.html" target="_blank" rel="noopener" title="Run version 2.0.3 in a new tab">Version 2.0.3</a></h3>
+          </header>
+          <ul>
+            <li>Added multiplier and offset parameters when cloning channels</li>
+            <li>Added formula display to filter dialogs to make it clear what is being computed</li>
+            <li>Reformatted clone dialogs</li>
+            <li>Defaulting mouse wheel direction to opposite</li>
+          </ul>
+        </article>
+        <article class="version">
+          <header>
+            <h3><a href="releases/v2_0_2/index.html" target="_blank" rel="noopener" title="Run version 2.0.2 in a new tab">Version 2.0.2</a></h3>
+          </header>
+          <ul>
+            <li>Added HiPerDaq data reader for both native .hpd and exported .csv files</li>
+            <li>Added colour swatches to make plot colour selection easier</li>
+          </ul>
+        </article>
+        <article class="version">
+          <header>
+            <h3><a href="releases/v2_0_1/index.html" target="_blank" rel="noopener" title="Run version 2.0.1 in a new tab">Version 2.0.1</a></h3>
+          </header>
+          <ul>
+            <li>Initial release - Port from C++ application</li>
+          </ul>
+        </article>
+      </div>
+      <div class="buttons"><button value="ok" class="primary">Close</button></div>
+    </form>
+  </dialog>
+
   <!-- About dialog (IDD_ABOUTBOX) -->
   <dialog id="dlg-about" aria-labelledby="about-title">
     <form method="dialog">
       <div class="about">
         <img class="about-icon" src="img/fuse-logo.png" width="48" height="48" alt="Fuse logo">
         <div>
-          <h2 id="about-title">Fuse, Version 2.0.3</h2>
+          <h2 id="about-title">Fuse, Version 2.1.0</h2>
           <p>Copyright &copy; 2012 - 2027 GKDesign Engineering</p>
           <p class="desc">A waveform viewer for time based data sources such as flight computers, altimeters, load cells, accelerometers, simulations etc. It is designed to assist with data analysis from multiple data sources simultaneously.</p>
           <p class="desc">This is the browser port of the original C++ application.</p>
@@ -427,14 +615,19 @@
   <script src="js/readers/strato-cf-pf2.js"></script>
   <script src="js/readers/perfectflite-alt15k.js"></script>
   <script src="js/readers/raven-fipa.js"></script>
+  <script src="js/readers/bluejay.js"></script>
+  <script src="js/readers/bluejay-summary.js"></script>
   <script src="js/readers/hiperdaq.js"></script>
   <script src="js/readers/hiperdaq-csv.js"></script>
   <script src="js/readers/wav.js"></script>
   <script src="js/readers/rse.js"></script>
   <script src="js/readers/eng.js"></script>
   <script src="js/filters.js"></script>
+  <script src="js/nodegraph.js"></script>
   <script src="js/renderer.js"></script>
   <script src="js/spectrum.js"></script>
+  <script src="js/siggen-engine.js"></script>
+  <script src="js/siggen.js"></script>
   <script src="js/video-overlay.js"></script>
   <script src="js/recent.js"></script>
   <script src="js/app.js"></script>

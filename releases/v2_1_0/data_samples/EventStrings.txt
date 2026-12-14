@@ -1,0 +1,5 @@
+0, Start
+1.2, MaxQ
+4.55, Apogee
+6.7, Main Deployment
+20, Landing
